@@ -1,5 +1,6 @@
 import json
 import logging
+from collections.abc import Iterator
 from typing import Dict, List
 
 from backend.schemas.exceptions import AgentExecutionError
@@ -82,7 +83,7 @@ class ChecklistGenerator:
         self.runner = runner
         self.agent: Runnable = create_agent(model=model)
 
-    def generate(
+    def build_prompt(
         self,
         schema: Schema,
         domain_rules: str,
@@ -103,20 +104,23 @@ class ChecklistGenerator:
             for r in sorted_risks
         ]
 
-        prompt = CHECKLIST_PROMPT.format(
+        return CHECKLIST_PROMPT.format(
             schema=json.dumps(schema, indent=2),
             domain_rules=domain_rules,
             risks=json.dumps(serialized, indent=2),
             risk_count=len(serialized),
             unknown_fields=self._format_unknown_fields(unknown_fields),
         )
+
+    def generate(self, **kwargs) -> str:
         try:
-            return self.runner.invoke_agent(self.agent, prompt)
+            return self.runner.invoke_agent(self.agent, self.build_prompt(**kwargs))
         except AgentExecutionError:
-            logger.error(
-                "Failed to generate checklist due to agent execution error.",
-            )
+            logger.error("Failed to generate checklist due to agent execution error.")
             raise
+
+    def stream(self, **kwargs) -> Iterator[str]:
+        return self.runner.stream_agent(self.agent, self.build_prompt(**kwargs))
 
     def _format_unknown_fields(self, unknown_fields: List[str] | None) -> str:
         if not unknown_fields:

@@ -64,6 +64,10 @@ class Conversation:
         self.calls.append(kwargs)
         return self.reply_text
 
+    def stream_reply(self, **kwargs):
+        self.calls.append(kwargs)
+        return iter(self.reply_text.split(" "))
+
 
 class Checklist:
     def __init__(self, reply: str = "[HIGH PRIORITY]\n- test it") -> None:
@@ -73,6 +77,10 @@ class Checklist:
     def generate(self, **kwargs):
         self.calls.append(kwargs)
         return self.reply_text
+
+    def stream(self, **kwargs):
+        self.calls.append(kwargs)
+        return iter([self.reply_text])
 
 
 class SpecialistGenerator:
@@ -420,3 +428,48 @@ def test_normalized_wraps_text_with_matching_title_header(schema_dir):
     assert harness.orchestrator.normalized("TITLE", "body") == (
         "\n------ TITLE ------\nbody\n-------------" "------\n"
     )
+
+
+def test_prepare_turn_returns_none_for_fallback_state(monkeypatch, schema_dir):
+    install_repository_fakes(monkeypatch, SessionState(active_agent_name="fallback"))
+
+    assert build_harness(schema_dir).orchestrator.prepare_turn("u1", "s1", "hi") is None
+
+
+def test_streamed_conversation_turn_is_saved_after_finishing(monkeypatch, schema_dir):
+    state = SessionState(
+        app_type=AppType.UNKNOWN,
+        schema={},
+        history=[ContextMessage("user", "Build a public CRM")],
+    )
+    saved_messages, updated_states = install_repository_fakes(monkeypatch, state)
+    harness = build_harness(schema_dir, app_type=AppType.WEB)
+
+    turn = harness.orchestrator.prepare_turn("u1", "s1", "Build a public CRM")
+    tokens = list(harness.orchestrator.stream_reply(turn))
+
+    assert turn.kind == "conversation"
+    assert tokens == ["next", "question"]
+    assert saved_messages == []
+
+    response = harness.orchestrator.finish_turn(turn, "".join(tokens))
+
+    assert saved_messages == [ContextMessage(role="assistant", content="nextquestion")]
+    assert updated_states == [state]
+    assert response.completed is False
+
+
+def test_streamed_checklist_turn_marks_session_complete(monkeypatch, schema_dir):
+    state = SessionState(
+        app_type=AppType.WEB,
+        schema={"type": "web-application", "notes": ""},
+        history=[ContextMessage("user", "done")],
+    )
+    install_repository_fakes(monkeypatch, state)
+    harness = build_harness(schema_dir)
+
+    turn = harness.orchestrator.prepare_turn("u1", "s1", "done")
+
+    assert turn.kind == "checklist"
+    assert list(harness.orchestrator.stream_reply(turn)) == ["[HIGH PRIORITY]\n- test it"]
+    assert harness.orchestrator.finish_turn(turn, "x").completed is True

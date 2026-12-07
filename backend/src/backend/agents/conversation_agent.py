@@ -1,5 +1,6 @@
 import json
 import logging
+from collections.abc import Iterator
 from typing import Dict, List
 from backend.schemas.exceptions import AgentExecutionError
 from langchain.agents import create_agent
@@ -107,7 +108,7 @@ class ConversationalAgent:
         self.runner = runner
         self.agent = create_agent(model=model)
 
-    def reply(
+    def build_prompt(
         self,
         domain_rules: str,
         schema: Schema,
@@ -115,10 +116,9 @@ class ConversationalAgent:
         history: List[ContextMessage],
         user_input: str,
     ) -> str:
-
         history_text = "\n".join(f"{m.role}: {m.content}" for m in history[-16:])
 
-        prompt = CONVERSATION_PROMPT.format(
+        return CONVERSATION_PROMPT.format(
             domain_rules=domain_rules,
             schema=schema,
             missing_fields=json.dumps(missing_questions, indent=2),
@@ -126,12 +126,12 @@ class ConversationalAgent:
             user_input=user_input,
         )
 
+    def reply(self, **kwargs) -> str:
         try:
-            response = self.runner.invoke_agent(self.agent, prompt)
-            return response
-
+            return self.runner.invoke_agent(self.agent, self.build_prompt(**kwargs))
         except AgentExecutionError:
-            logger.error(
-                "Failed to generate agent reply due to agent execution error.",
-            )
+            logger.error("Failed to generate agent reply due to agent execution error.")
             raise
+
+    def stream_reply(self, **kwargs) -> Iterator[str]:
+        return self.runner.stream_agent(self.agent, self.build_prompt(**kwargs))

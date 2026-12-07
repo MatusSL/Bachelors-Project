@@ -140,7 +140,7 @@ export default function ChatWindow({ session, isLoading, error, onSend, onToggle
             {messages.map(msg => (
               <MessageBubble key={msg.id} message={msg} />
             ))}
-            {isLoading && <TypingIndicator />}
+            {isLoading && messages.at(-1)?.role !== "assistant" && <TypingIndicator />}
             {error && (
               <div className="text-center">
                 <p className="inline-block bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-4 py-2">

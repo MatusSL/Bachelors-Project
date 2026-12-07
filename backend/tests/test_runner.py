@@ -148,3 +148,52 @@ def test_invoke_structured_wraps_validation_errors_without_retry():
     with pytest.raises(AgentExecutionError):
         Runner().invoke_structured(runnable, "hello")
     assert len(runnable.inputs) == 1
+
+
+class StreamingAgent:
+    def __init__(self, attempts):
+        self.attempts = list(attempts)
+        self.calls = 0
+
+    def stream(self, payload, stream_mode):
+        assert stream_mode == "messages"
+        self.calls += 1
+        items = self.attempts.pop(0)
+
+        def generate():
+            for item in items:
+                if isinstance(item, Exception):
+                    raise item
+                yield item, {}
+
+        return generate()
+
+
+def chunk(text: str):
+    from langchain.messages import AIMessageChunk
+
+    return AIMessageChunk(content=text)
+
+
+def test_stream_agent_yields_model_text_and_skips_empty_chunks():
+    agent = StreamingAgent([[chunk(""), chunk("Hel"), HumanMessage("ignored"), chunk("lo")]])
+
+    assert list(Runner().stream_agent(agent, "hi")) == ["Hel", "lo"]
+
+
+def test_stream_agent_retries_failures_before_the_first_token(monkeypatch):
+    monkeypatch.setattr("backend.agents.runner.time.sleep", lambda _: None)
+    agent = StreamingAgent([[connection_error()], [chunk("ok")]])
+
+    assert list(Runner().stream_agent(agent, "hi")) == ["ok"]
+    assert agent.calls == 2
+
+
+def test_stream_agent_does_not_retry_after_output_started():
+    agent = StreamingAgent([[chunk("partial"), connection_error()]])
+    stream = Runner().stream_agent(agent, "hi")
+
+    assert next(stream) == "partial"
+    with pytest.raises(AgentExecutionError):
+        next(stream)
+    assert agent.calls == 1

@@ -1,5 +1,7 @@
 import logging
-from typing import Dict, List
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Literal
 
 from backend.agents.specialist.base_agent import BaseSpecialistAgent
 from backend.agents.specialist.other_agent import OtherAgent
@@ -32,6 +34,14 @@ logger = logging.getLogger(__name__)
 MAX_QUESTIONS_PER_TURN = 2
 
 
+@dataclass
+class PreparedTurn:
+    session_id: str
+    state: SessionState
+    kind: Literal["conversation", "checklist"]
+    reply_args: Dict[str, Any] = field(default_factory=dict)
+
+
 class Orchestrator:
     def __init__(self, services: OrchestratorServices) -> None:
         self.runner = services.runner
@@ -45,6 +55,23 @@ class Orchestrator:
         self.session_manager = SessionManager(services.schema_dir)
 
     def handle_message(self, user_id: str, session_id: str, user_input: str) -> OrchestratorResponse:
+        turn = self.prepare_turn(user_id, session_id, user_input)
+        if turn is None:
+            return self.get_orchestrator_response_fallback()
+
+        if turn.kind == "checklist":
+            reply = self.checklist_generator.generate(**turn.reply_args)
+        else:
+            reply = self.conversational_agent.reply(**turn.reply_args)
+
+        return self.finish_turn(turn, reply)
+
+    def stream_reply(self, turn: PreparedTurn) -> Iterator[str]:
+        if turn.kind == "checklist":
+            return self.checklist_generator.stream(**turn.reply_args)
+        return self.conversational_agent.stream_reply(**turn.reply_args)
+
+    def prepare_turn(self, user_id: str, session_id: str, user_input: str) -> PreparedTurn | None:
         try:
             state = db_to_session_state(user_id, session_id)
 
@@ -52,7 +79,7 @@ class Orchestrator:
             raise SessionLoadError() from e
 
         if state.active_agent_name == "fallback":
-            return self.get_orchestrator_response_fallback()
+            return None
 
         if state.app_type == AppType.UNKNOWN:
             self.handle_unknown_app(user_input, state)
@@ -64,8 +91,6 @@ class Orchestrator:
         prev_missing_questions = self.get_missing_questions(
             specialist, prev_missing_fields
         )
-
-        # logger.debug(f"\n{prev_missing_questions=}\n")
 
         updates = self.get_updates(state, prev_missing_questions)
 
@@ -86,41 +111,49 @@ class Orchestrator:
         if not missing_questions or force:
             state.completed = True
             unknown_fields = self.get_unknown_fields(state.schema) if force else []
-            reply = self.checklist_generator.generate(
-                schema=state.schema,
-                domain_rules=specialist.get_domain_rules(),
-                risk_rules=specialist.get_risk_rules(),
-                priority_map=specialist.get_priority_map(),
-                unknown_fields=unknown_fields,
+            return PreparedTurn(
+                session_id=session_id,
+                state=state,
+                kind="checklist",
+                reply_args=dict(
+                    schema=state.schema,
+                    domain_rules=specialist.get_domain_rules(),
+                    risk_rules=specialist.get_risk_rules(),
+                    priority_map=specialist.get_priority_map(),
+                    unknown_fields=unknown_fields,
+                ),
             )
-        else:
-            history_without_last_user = (
-                state.history[:-1]
-                if state.history and state.history[-1].role == "user"
-                else state.history
-            )
-            reply = self.conversational_agent.reply(
+
+        history_without_last_user = (
+            state.history[:-1]
+            if state.history and state.history[-1].role == "user"
+            else state.history
+        )
+        return PreparedTurn(
+            session_id=session_id,
+            state=state,
+            kind="conversation",
+            reply_args=dict(
                 domain_rules=specialist.get_domain_rules(),
                 schema=state.schema,
                 missing_questions=missing_questions[:MAX_QUESTIONS_PER_TURN],
                 history=history_without_last_user,
                 user_input=user_input,
-            )
+            ),
+        )
 
-        reply_message = ContextMessage(role="assistant", content=reply)
+    def finish_turn(self, turn: PreparedTurn, reply: str) -> OrchestratorResponse:
         try:
-            response = add_message(session_id, reply_message)
-
+            response = add_message(turn.session_id, ContextMessage(role="assistant", content=reply))
         except DatabaseError as e:
             raise MessageSaveError() from e
 
         try:
-            update_session(id=session_id, state=state)
-
+            update_session(id=turn.session_id, state=turn.state)
         except DatabaseError as e:
             raise SessionUpdateError() from e
 
-        return OrchestratorResponse(reply_message=response, completed=state.completed)
+        return OrchestratorResponse(reply_message=response, completed=turn.state.completed)
 
     def handle_unknown_app(self, user_input: str, state: SessionState) -> None:
         app_type = self.router_service.detect_app_type(user_input)

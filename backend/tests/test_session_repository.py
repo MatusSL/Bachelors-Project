@@ -129,6 +129,7 @@ def test_add_message_persists_and_returns_message(engine):
     message = repo.add_message(str(session.id), ContextMessage(role="user", content="hello"))
 
     assert (message.session_id, message.role, message.content) == (str(session.id), "user", "hello")
+    assert message.id is not None
     with Session(engine) as db:
         stored = db.exec(select(MessageRecord)).all()
     assert [(m.role, m.content) for m in stored] == [("user", "hello")]

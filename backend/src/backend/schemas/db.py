@@ -77,6 +77,7 @@ class SessionModel(BaseModel):
 
 
 class MessageModel(BaseModel):
+    id: str | None = None
     session_id: str
     role: str
     content: str

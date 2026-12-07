@@ -1,9 +1,9 @@
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any, TypeVar
 
-from langchain.messages import AIMessage, HumanMessage
+from langchain.messages import AIMessage, AIMessageChunk, HumanMessage
 from langchain_core.exceptions import LangChainException
 from langchain_core.runnables import Runnable
 from openai import APIConnectionError, APIStatusError
@@ -37,6 +37,38 @@ class Runner:
             logger.error("Model returned no structured output.")
             raise AgentExecutionError()
         return result
+
+    def stream_agent(self, agent: Runnable, user_input: str) -> Iterator[str]:
+        def first_chunks() -> tuple[Iterator, list[str]]:
+            stream = iter(agent.stream(
+                {"messages": [HumanMessage(content=user_input)]},
+                stream_mode="messages",
+            ))
+            for chunk, _metadata in stream:
+                text = self._chunk_text(chunk)
+                if text:
+                    return stream, [text]
+            return stream, []
+
+        stream, opening = self._with_retries(first_chunks)
+        yield from opening
+
+        try:
+            for chunk, _metadata in stream:
+                text = self._chunk_text(chunk)
+                if text:
+                    yield text
+        except (APIStatusError, APIConnectionError, LangChainException) as e:
+            logger.error("Model stream failed after output had started.", exc_info=e)
+            raise AgentExecutionError() from e
+
+    def _chunk_text(self, chunk: Any) -> str:
+        if not isinstance(chunk, AIMessageChunk):
+            return ""
+        content = chunk.content
+        if isinstance(content, list):
+            return "".join(part if isinstance(part, str) else part.get("text", "") for part in content)
+        return content
 
     def _with_retries(self, call: Callable[[], T]) -> T:
         last_error: Exception | None = None

@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from typing import Dict, List, Protocol
 
 from backend.schemas.constants import (
@@ -33,6 +34,15 @@ class ConversationalAgentProtocol(Protocol):
         user_input: str,
     ) -> str: ...
 
+    def stream_reply(
+        self,
+        domain_rules: str,
+        schema: Dict,
+        missing_questions: List[Dict],
+        history: List[ContextMessage],
+        user_input: str,
+    ) -> Iterator[str]: ...
+
 
 class ValidationServiceProtocol(Protocol):
     def extract_updates(self, history: Messages, schema: Schema, missing_questions: List[Dict] | None = None) -> Schema: ...
@@ -67,3 +77,12 @@ class ChecklistGeneratorProtocol(Protocol):
         priority_map: PriorityMap,
         unknown_fields: List[str] | None = None
     ) -> str: ...
+
+    def stream(
+        self,
+        schema: Schema,
+        domain_rules: str,
+        risk_rules: List[Dict],
+        priority_map: PriorityMap,
+        unknown_fields: List[str] | None = None
+    ) -> Iterator[str]: ...

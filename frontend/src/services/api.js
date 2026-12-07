@@ -92,11 +92,43 @@ async function requestJson(path, options) {
   return response.status === 204 ? null : response.json();
 }
 
-export async function sendMessage(sessionId, message) {
-  return requestJson("/chat", {
+function parseEvent(raw) {
+  let event = "message";
+  const dataLines = [];
+  for (const line of raw.split("\n")) {
+    if (line.startsWith("event:")) event = line.slice(6).trim();
+    else if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+  }
+  return { event, data: JSON.parse(dataLines.join("\n")) };
+}
+
+export async function streamMessage(sessionId, message, { onUserMessage, onToken } = {}) {
+  const response = await request("/chat/stream", {
     method: "POST",
     body: JSON.stringify({ session_id: sessionId, message }),
   });
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+
+    let boundary;
+    while ((boundary = buffer.indexOf("\n\n")) !== -1) {
+      const { event, data } = parseEvent(buffer.slice(0, boundary));
+      buffer = buffer.slice(boundary + 2);
+
+      if (event === "user_message") onUserMessage?.(data);
+      else if (event === "token") onToken?.(data.text);
+      else if (event === "done") return data;
+      else if (event === "error") throw new Error(data.detail);
+    }
+  }
+
+  throw new Error("The reply was interrupted. Please try again.");
 }
 
 export async function createSession() {

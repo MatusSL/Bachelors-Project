@@ -88,6 +88,7 @@ def to_session_model(record: SessionRecord) -> SessionModel:
 
 def to_message_model(record: MessageRecord) -> MessageModel:
     return MessageModel(
+        id=str(record.id),
         session_id=str(record.session_id),
         role=record.role,
         content=record.content,
