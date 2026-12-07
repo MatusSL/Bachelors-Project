@@ -174,7 +174,7 @@ export function useChat() {
       });
 
     try {
-      const { status, user_message, reply_message, completed} = await api.sendMessage(sessionId, text);
+      const { user_message, reply_message, completed } = await api.sendMessage(sessionId, text);
 
 
       const userMsg = {

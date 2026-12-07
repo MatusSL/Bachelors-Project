@@ -1,8 +1,7 @@
 [project]
-name = "backend"
+name = "testing-checklist-chatbot"
 version = "0.1.0"
-description = "Chatbot for creating checklists for software testing"
-readme = "README.md"
+description = "LLM chatbot that interviews you about a software project and generates a prioritized testing checklist"
 requires-python = ">=3.12"
 dependencies = [
     "dotenv>=0.9.9",
@@ -12,7 +11,6 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "pydantic>=2.12.5",
     "pyjwt[crypto]>=2.10",
-    "ruff>=0.15.6",
     "sqlmodel>=0.0.24",
     "uvicorn>=0.42.0",
     "openpyxl>=3.1.0",

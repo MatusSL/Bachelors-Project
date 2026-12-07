@@ -15,4 +15,13 @@ dist/
 # Environment
 .env
 .env.*
+!.env.example
 
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Tool caches
+.ruff_cache/
+.pytest_cache/

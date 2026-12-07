@@ -12,7 +12,7 @@ from backend.database.connection import get_engine
 from backend.routes import chat, sessions
 
 
-log_level = os.getenv("LOG_LEVEL", "DEBUG").upper()
+log_level = os.getenv("LOG_LEVEL", "INFO").upper()
 logging.basicConfig(
     level=getattr(logging, log_level),
     format="%(asctime)s %(levelname)s %(name)s - %(message)s"
@@ -43,10 +43,10 @@ app.add_middleware(
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    logger.error("Unhandled exception")
+    logger.exception("Unhandled exception", exc_info=exc)
     return JSONResponse(
         status_code=500,
-        content={"detail": "An unexpected error occured"}
+        content={"detail": "An unexpected error occurred"}
     )
 
 app.include_router(chat.router)

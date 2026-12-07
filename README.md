@@ -46,7 +46,7 @@ Create `backend/.env`:
 DATABASE_URL=postgresql://postgres.<project-ref>:<password>@<region>.pooler.supabase.com:5432/postgres
 # Used to verify login tokens against the project's public signing keys (JWKS)
 SUPABASE_URL=https://<your-project>.supabase.co
-LOG_LEVEL=INFO          # optional, defaults to DEBUG
+LOG_LEVEL=INFO          # optional, defaults to INFO
 # optional LM Studio overrides (defaults shown)
 LMSTUDIO_BASE_URL=http://localhost:1234/v1
 LMSTUDIO_QWEN_MODEL=qwen2.5-7b-instruct

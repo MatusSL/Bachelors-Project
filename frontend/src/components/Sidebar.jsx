@@ -1,5 +1,5 @@
 import { MessageSquare, Plus, Trash2, CheckCircle, ChevronLeft, LogOut } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 function groupSessions(sessions) {
   const now = new Date();
