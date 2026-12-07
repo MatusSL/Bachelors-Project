@@ -1,0 +1,42 @@
+{
+  "id": "other-slack-bot",
+  "expected_app_type": "other",
+  "description": "An LLM-based Slack bot that answers employee questions using our internal wiki.",
+  "max_turns": 8,
+  "default_answer": "Not sure, skip that.",
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "hallucinat",
+        "accuracy",
+        "incorrect",
+        "wrong answer"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "permission",
+        "access",
+        "confidential",
+        "sensitive"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "slack"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "latency",
+        "response time",
+        "timeout",
+        "rate limit"
+      ]
+    }
+  ]
+}

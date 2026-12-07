@@ -1,0 +1,108 @@
+{
+  "id": "api-payments",
+  "expected_app_type": "api",
+  "description": "A REST API that lets partner shops create payments and issue refunds.",
+  "facts": {
+    "context.api_name": {
+      "answer": "PayGate API.",
+      "value": "PayGate API"
+    },
+    "context.description": {
+      "answer": "Create payments and refunds for partner shops.",
+      "value": "payments"
+    },
+    "context.api_type": {
+      "answer": "REST.",
+      "value": "REST"
+    },
+    "context.has_consumers": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "context.consumers": {
+      "answer": "Partner web shops.",
+      "value": [
+        "partner"
+      ]
+    },
+    "auth.has_auth": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "auth.auth_types": {
+      "answer": "API keys and OAuth2 client credentials.",
+      "value": [
+        "API key",
+        "OAuth"
+      ]
+    },
+    "endpoints.has_crud_operations": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "endpoints.has_webhooks": {
+      "answer": "Yes, we send payment status webhooks.",
+      "value": true
+    },
+    "data.has_sensitive_data": {
+      "answer": "Yes, card data.",
+      "value": true
+    },
+    "non_functional.has_rate_limiting": {
+      "answer": "Yes, 100 requests per second per partner.",
+      "value": true
+    },
+    "non_functional.has_idempotency": {
+      "answer": "Yes, idempotency keys on payment creation.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "idempoten",
+        "duplicate"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "sensitive",
+        "card",
+        "pci",
+        "encrypt"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "auth",
+        "api key",
+        "oauth"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "bola",
+        "object level",
+        "authoriz",
+        "access other"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "webhook"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "rate limit",
+        "throttl"
+      ]
+    }
+  ]
+}

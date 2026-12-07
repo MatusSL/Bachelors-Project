@@ -25,3 +25,6 @@ dist/
 # Tool caches
 .ruff_cache/
 .pytest_cache/
+
+# Evaluation transcripts (reports are kept)
+backend/evals/results/*-transcripts.json

@@ -1,0 +1,87 @@
+{
+  "id": "mobile-fitness-tracker",
+  "expected_app_type": "mobile",
+  "description": "An iOS and Android app that tracks runs using GPS and shows weekly fitness stats.",
+  "facts": {
+    "context.app_name": {
+      "answer": "It's called Stride.",
+      "value": "Stride"
+    },
+    "context.description": {
+      "answer": "Tracks runs with GPS and shows statistics.",
+      "value": "runs"
+    },
+    "context.target_audience": {
+      "answer": "Recreational runners.",
+      "value": "runners"
+    },
+    "context.platform": {
+      "answer": "Both iOS and Android.",
+      "value": [
+        "iOS",
+        "Android"
+      ]
+    },
+    "auth.has_auth": {
+      "answer": "Yes, an account is required.",
+      "value": true
+    },
+    "device_features.has_location": {
+      "answer": "Yes, GPS location while running.",
+      "value": true
+    },
+    "device_features.has_push_notifications": {
+      "answer": "Yes, weekly summary notifications.",
+      "value": true
+    },
+    "data.has_offline_mode": {
+      "answer": "Yes, runs are recorded offline and synced later.",
+      "value": true
+    },
+    "data.has_local_storage": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "non_functional.has_crash_reporting": {
+      "answer": "Yes, Firebase Crashlytics.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "gps",
+        "location"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "offline",
+        "sync"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "push",
+        "notification"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "battery",
+        "background",
+        "performance"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "crash"
+      ]
+    }
+  ]
+}

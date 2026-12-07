@@ -29,7 +29,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-pythonpath = "src"
+pythonpath = ["src", "."]
 markers = ["integration: tests that need a real PostgreSQL database"]
 
 [build-system]

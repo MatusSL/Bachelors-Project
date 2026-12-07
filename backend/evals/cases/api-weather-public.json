@@ -1,0 +1,87 @@
+{
+  "id": "api-weather-public",
+  "expected_app_type": "api",
+  "description": "A public read-only weather data API with an hourly forecast endpoint.",
+  "facts": {
+    "context.api_name": {
+      "answer": "SkyCast API.",
+      "value": "SkyCast API"
+    },
+    "context.description": {
+      "answer": "Read-only weather forecasts.",
+      "value": "weather"
+    },
+    "context.api_type": {
+      "answer": "REST.",
+      "value": "REST"
+    },
+    "auth.has_auth": {
+      "answer": "Yes, a free API key.",
+      "value": true
+    },
+    "auth.auth_types": {
+      "answer": "API key in a header.",
+      "value": [
+        "API key"
+      ]
+    },
+    "endpoints.has_search_filter": {
+      "answer": "Yes, filter by city or coordinates.",
+      "value": true
+    },
+    "endpoints.has_pagination": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "non_functional.has_rate_limiting": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "non_functional.has_caching": {
+      "answer": "Yes, responses are cached for ten minutes.",
+      "value": true
+    },
+    "response_behavior.has_versioning": {
+      "answer": "Yes, /v1 in the URL.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "rate limit",
+        "throttl"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "cache",
+        "caching",
+        "stale"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "pagination",
+        "paginat"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "filter",
+        "search",
+        "query"
+      ]
+    },
+    {
+      "priority": "LOW",
+      "any_of": [
+        "version"
+      ]
+    }
+  ]
+}

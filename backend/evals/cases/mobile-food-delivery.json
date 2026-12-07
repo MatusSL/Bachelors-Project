@@ -1,0 +1,82 @@
+{
+  "id": "mobile-food-delivery",
+  "expected_app_type": "mobile",
+  "description": "A food delivery app for phones where customers order from local restaurants.",
+  "facts": {
+    "context.app_name": {
+      "answer": "Forkful.",
+      "value": "Forkful"
+    },
+    "context.description": {
+      "answer": "Order food from nearby restaurants.",
+      "value": "food"
+    },
+    "context.target_audience": {
+      "answer": "City residents ordering dinner.",
+      "value": "residents"
+    },
+    "context.platform": {
+      "answer": "Android only for now.",
+      "value": [
+        "Android"
+      ]
+    },
+    "distribution.has_in_app_purchases": {
+      "answer": "No, payments go through the card, not in-app purchases.",
+      "value": false
+    },
+    "auth.has_auth": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "device_features.has_location": {
+      "answer": "Yes, to find nearby restaurants and track the courier.",
+      "value": true
+    },
+    "device_features.has_push_notifications": {
+      "answer": "Yes, order status updates.",
+      "value": true
+    },
+    "integrations.has_payments": {
+      "answer": "Yes, card payments.",
+      "value": true
+    },
+    "integrations.has_deep_links": {
+      "answer": "Yes, promo links open the app.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "payment",
+        "card",
+        "checkout"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "location",
+        "gps",
+        "tracking"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "push",
+        "notification"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "deep link",
+        "deeplink",
+        "link"
+      ]
+    }
+  ]
+}

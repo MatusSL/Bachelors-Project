@@ -1,0 +1,104 @@
+{
+  "id": "api-graphql-social",
+  "expected_app_type": "api",
+  "description": "A GraphQL backend for a social network mobile app with posts, likes and follows.",
+  "facts": {
+    "context.api_name": {
+      "answer": "Circle Graph.",
+      "value": "Circle Graph"
+    },
+    "context.description": {
+      "answer": "Posts, likes, comments and follows.",
+      "value": "posts"
+    },
+    "context.api_type": {
+      "answer": "GraphQL.",
+      "value": "GraphQL"
+    },
+    "context.has_consumers": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "context.consumers": {
+      "answer": "Our iOS and Android apps.",
+      "value": [
+        "iOS",
+        "Android"
+      ]
+    },
+    "auth.has_auth": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "auth.auth_types": {
+      "answer": "JWT bearer tokens.",
+      "value": [
+        "JWT"
+      ]
+    },
+    "auth.token_behavior.has_expiry": {
+      "answer": "Yes, tokens expire after an hour.",
+      "value": true
+    },
+    "auth.token_behavior.has_refresh_token": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "endpoints.has_file_upload": {
+      "answer": "Yes, image uploads for posts.",
+      "value": true
+    },
+    "endpoints.has_websockets": {
+      "answer": "Yes, subscriptions for new notifications.",
+      "value": true
+    },
+    "endpoints.has_pagination": {
+      "answer": "Yes, cursor pagination.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "token",
+        "jwt",
+        "expir",
+        "refresh"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "authoriz",
+        "bola",
+        "access",
+        "privacy"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "upload",
+        "image",
+        "file"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "websocket",
+        "subscription",
+        "real-time",
+        "realtime"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "pagination",
+        "cursor"
+      ]
+    }
+  ]
+}

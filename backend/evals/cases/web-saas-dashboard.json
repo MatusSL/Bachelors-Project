@@ -1,0 +1,96 @@
+{
+  "id": "web-saas-dashboard",
+  "expected_app_type": "web",
+  "description": "A SaaS analytics dashboard in the browser for small online stores to track their sales.",
+  "facts": {
+    "context.app_name": {
+      "answer": "It's named Tally.",
+      "value": "Tally"
+    },
+    "context.description": {
+      "answer": "Charts and reports of store sales.",
+      "value": "sales"
+    },
+    "context.target_audience": {
+      "answer": "Owners of small online stores.",
+      "value": "store"
+    },
+    "context.is_public": {
+      "answer": "Yes, anyone can sign up.",
+      "value": true
+    },
+    "auth.has_auth": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "auth.auth_types": {
+      "answer": "Email and password.",
+      "value": [
+        "email"
+      ]
+    },
+    "data.has_file_download": {
+      "answer": "Yes, reports can be downloaded as CSV.",
+      "value": true
+    },
+    "integrations.has_api": {
+      "answer": "Yes, we pull data from store APIs.",
+      "value": true
+    },
+    "integrations.api_type": {
+      "answer": "REST.",
+      "value": "REST"
+    },
+    "integrations.has_payments": {
+      "answer": "Yes, monthly subscriptions.",
+      "value": true
+    },
+    "non_functional.has_performance_requirements": {
+      "answer": "Yes, dashboards must load in under two seconds.",
+      "value": true
+    },
+    "non_functional.has_error_monitoring": {
+      "answer": "Yes, we use Sentry.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "payment",
+        "subscription",
+        "billing"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "auth",
+        "login"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "api",
+        "integration"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "performance",
+        "load"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "download",
+        "export",
+        "csv"
+      ]
+    }
+  ]
+}

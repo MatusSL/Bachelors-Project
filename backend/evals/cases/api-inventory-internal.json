@@ -1,0 +1,97 @@
+{
+  "id": "api-inventory-internal",
+  "expected_app_type": "api",
+  "description": "An internal microservice API for warehouse inventory used by our other services.",
+  "facts": {
+    "context.api_name": {
+      "answer": "Inventory Service.",
+      "value": "Inventory Service"
+    },
+    "context.description": {
+      "answer": "Tracks stock levels across warehouses.",
+      "value": "stock"
+    },
+    "context.api_type": {
+      "answer": "REST.",
+      "value": "REST"
+    },
+    "context.has_consumers": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "context.consumers": {
+      "answer": "The order service and the shipping service.",
+      "value": [
+        "order",
+        "shipping"
+      ]
+    },
+    "endpoints.has_crud_operations": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "endpoints.has_bulk_operations": {
+      "answer": "Yes, bulk stock updates.",
+      "value": true
+    },
+    "data.has_database": {
+      "answer": "Yes, PostgreSQL.",
+      "value": true
+    },
+    "data.has_input_validation": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "integrations.has_message_queue": {
+      "answer": "Yes, RabbitMQ events when stock changes.",
+      "value": true
+    },
+    "integrations.has_database_migrations": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "non_functional.has_idempotency": {
+      "answer": "Yes.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "bulk",
+        "batch"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "concurren",
+        "race",
+        "consisten"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "queue",
+        "rabbitmq",
+        "event",
+        "message"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "migration"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "validation",
+        "input"
+      ]
+    }
+  ]
+}

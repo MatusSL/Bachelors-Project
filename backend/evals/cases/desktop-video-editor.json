@@ -1,0 +1,107 @@
+{
+  "id": "desktop-video-editor",
+  "expected_app_type": "desktop",
+  "description": "A cross-platform desktop video editor for YouTubers, built with Electron.",
+  "facts": {
+    "context.app_name": {
+      "answer": "CutLine.",
+      "value": "CutLine"
+    },
+    "context.description": {
+      "answer": "Edit and export videos.",
+      "value": "video"
+    },
+    "context.target_audience": {
+      "answer": "YouTubers and hobby creators.",
+      "value": "youtubers"
+    },
+    "context.app_framework": {
+      "answer": "Electron.",
+      "value": "Electron"
+    },
+    "context.supported_os": {
+      "answer": "Windows, macOS and Linux.",
+      "value": [
+        "Windows",
+        "macOS",
+        "Linux"
+      ]
+    },
+    "ui.has_keyboard_shortcuts": {
+      "answer": "Yes, lots of shortcuts.",
+      "value": true
+    },
+    "ui.has_drag_and_drop": {
+      "answer": "Yes, drag clips onto the timeline.",
+      "value": true
+    },
+    "data.has_file_operations": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "data.has_large_file_handling": {
+      "answer": "Yes, video files can be many gigabytes.",
+      "value": true
+    },
+    "data.has_undo_redo": {
+      "answer": "Yes, full undo and redo.",
+      "value": true
+    },
+    "non_functional.has_performance_requirements": {
+      "answer": "Yes, smooth preview playback.",
+      "value": true
+    },
+    "non_functional.has_crash_reporting": {
+      "answer": "Yes.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "large file",
+        "large video",
+        "memory",
+        "gigabyte"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "cross-platform",
+        "windows",
+        "macos",
+        "linux",
+        "operating system"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "undo",
+        "redo"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "shortcut",
+        "keyboard"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "drag"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "performance",
+        "playback"
+      ]
+    }
+  ]
+}

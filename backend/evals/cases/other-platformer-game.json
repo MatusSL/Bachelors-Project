@@ -1,0 +1,40 @@
+{
+  "id": "other-platformer-game",
+  "expected_app_type": "other",
+  "description": "A 2D platformer video game for PC built in Unity with save games and controller support.",
+  "max_turns": 8,
+  "default_answer": "Not sure, skip that.",
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "save",
+        "load"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "controller",
+        "gamepad",
+        "input"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "frame rate",
+        "fps",
+        "performance"
+      ]
+    },
+    {
+      "priority": "LOW",
+      "any_of": [
+        "collision",
+        "physics",
+        "level"
+      ]
+    }
+  ]
+}
