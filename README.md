@@ -8,9 +8,9 @@ Developed and tested on a MacBook Pro M4 Pro with 24 GB RAM. Local LM Studio mod
 
 ## Tech stack
 
-**Backend** — Python 3.12+, FastAPI, LangChain + LM Studio (OpenAI-compatible API), SQLModel + PostgreSQL (Supabase), `uv`
+**Backend** — Python 3.12+, FastAPI, LangChain + LM Studio (OpenAI-compatible API), SQLModel + PostgreSQL, Alembic, JWT auth, `uv`
 
-**Frontend** — React 19, Vite 8, Tailwind CSS 4, Supabase JS
+**Frontend** — React 19, Vite 8, Tailwind CSS 4
 
 ---
 
@@ -26,7 +26,7 @@ Developed and tested on a MacBook Pro M4 Pro with 24 GB RAM. Local LM Studio mod
   lms server start
   ```
   Run `lms ls` to see the model identifiers; if they differ from the defaults, set `LLM_FAST_MODEL` / `LLM_REASONING_MODEL` in `backend/.env`.
-- A [Supabase](https://supabase.com) project — used for authentication and as the PostgreSQL database
+- Docker (for PostgreSQL)
 
 ---
 
@@ -48,8 +48,8 @@ Create `backend/.env`:
 
 ```env
 DATABASE_URL=postgresql://chatbot:chatbot@localhost:5432/chatbot
-# Used to verify login tokens against the project's public signing keys (JWKS)
-SUPABASE_URL=https://<your-project>.supabase.co
+# at least 32 characters, e.g. python -c "import secrets; print(secrets.token_urlsafe(48))"
+JWT_SECRET=<random-secret>
 LOG_LEVEL=INFO          # optional, defaults to INFO
 # optional model server overrides (defaults shown)
 LLM_BASE_URL=http://localhost:1234/v1
@@ -57,7 +57,6 @@ LLM_FAST_MODEL=qwen2.5-7b-instruct
 LLM_REASONING_MODEL=openai/gpt-oss-20b
 ```
 
-The backend verifies Supabase access tokens locally with the project's asymmetric JWT signing keys (the default for new projects; older projects can migrate under *Project Settings → JWT Keys*).
 
 Start the server (port 8000):
 
@@ -74,15 +73,7 @@ cd frontend
 npm install
 ```
 
-Create `frontend/.env`:
-
-```env
-VITE_API_URL=http://localhost:8000
-VITE_SUPABASE_URL=https://<your-project>.supabase.co
-VITE_SUPABASE_ANON_KEY=<your-anon-key>
-```
-
-Start the dev server (port 5173 — required, hardcoded in backend CORS):
+Start the dev server (it proxies `/api` to the backend on port 8000):
 
 ```bash
 npm run dev

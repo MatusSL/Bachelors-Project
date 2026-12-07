@@ -5,8 +5,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+
 from backend.config import get_settings
-from backend.routes import chat, sessions
+from backend.rate_limit import limiter
+from backend.routes import auth, chat, sessions
+from backend.schemas.exceptions import DatabaseError
 
 
 settings = get_settings()
@@ -22,7 +27,9 @@ for noise in ("httpx", "httpcore", "hpack", "openai", "asyncio"):
 logger = logging.getLogger(__name__)
 
 
-app = FastAPI()
+app = FastAPI(title="Testing Checklist Chatbot")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 
 app.add_middleware(
     CORSMiddleware,
@@ -32,6 +39,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.exception_handler(DatabaseError)
+async def database_error_handler(request: Request, exc: DatabaseError) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": "Database unavailable."})
+
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.exception("Unhandled exception", exc_info=exc)
@@ -40,8 +52,9 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
         content={"detail": "An unexpected error occurred"}
     )
 
-app.include_router(chat.router)
-app.include_router(sessions.router)
+app.include_router(auth.router, prefix="/api")
+app.include_router(chat.router, prefix="/api")
+app.include_router(sessions.router, prefix="/api")
 
 
 if __name__ == "__main__":

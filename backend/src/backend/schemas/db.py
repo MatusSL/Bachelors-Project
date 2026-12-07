@@ -18,12 +18,32 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class UserRecord(SQLModel, table=True):
+    __tablename__ = "users"  # type: ignore[assignment]
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    email: str = Field(unique=True)
+    password_hash: str
+    created_at: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
+
+
+class RefreshTokenRecord(SQLModel, table=True):
+    __tablename__ = "refresh_tokens"  # type: ignore[assignment]
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(foreign_key="users.id", ondelete="CASCADE", index=True)
+    token_hash: str = Field(unique=True)
+    expires_at: datetime = Field(sa_type=DateTime(timezone=True))
+    revoked_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    created_at: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
+
+
 class SessionRecord(SQLModel, table=True):
     __tablename__ = "sessions"  # type: ignore[assignment]
     __table_args__ = (Index("ix_sessions_user_id_updated_at", "user_id", text("updated_at DESC")),)
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    user_id: uuid.UUID
+    user_id: uuid.UUID = Field(foreign_key="users.id", ondelete="CASCADE")
     title: str = ""
     app_type: str | None = None
     completed: bool = False

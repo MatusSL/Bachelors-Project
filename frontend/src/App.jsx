@@ -7,13 +7,13 @@ import AuthPage from './components/AuthPage';
 import { useChat } from './hooks/useChat';
 
 function ProtectedRoute({ children }) {
-  const { session, loading } = useAuth();
+  const { user, loading } = useAuth();
 
   if (loading) {
     return <div className="flex h-full items-center justify-center">Loading...</div>;
   }
 
-  if (!session) {
+  if (!user) {
     return <Navigate to="/login" replace />;
   }
 
@@ -65,7 +65,7 @@ function MainApp() {
 }
 
 export default function App() {
-  const { session, loading } = useAuth();
+  const { user, loading } = useAuth();
 
   if (loading) {
     return <div className="flex h-full items-center justify-center">Loading...</div>;
@@ -75,7 +75,7 @@ export default function App() {
     <Routes>
       <Route
         path="/login"
-        element={session ? <Navigate to="/" replace /> : <AuthPage />}
+        element={user ? <Navigate to="/" replace /> : <AuthPage />}
       />
       <Route
         path="/*"

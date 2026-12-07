@@ -1,55 +1,71 @@
+import hashlib
 import logging
-from functools import lru_cache
+import secrets
+from datetime import timedelta
 from typing import Any, Dict
 
 import jwt
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from backend.config import get_settings
+from backend.schemas.db import utc_now
 
 logger = logging.getLogger(__name__)
 
 security = HTTPBearer()
+password_hasher = PasswordHasher()
 
-ALLOWED_ALGORITHMS = ["ES256", "RS256"]
-AUDIENCE = "authenticated"
+ALGORITHM = "HS256"
+ACCESS_TOKEN_TYPE = "access"
 LEEWAY_SECONDS = 10
+DUMMY_PASSWORD_HASH = password_hasher.hash("used-to-equalize-login-timing")
 
 
-def get_supabase_url() -> str:
-    return get_settings().supabase_url.rstrip("/")
+def hash_password(password: str) -> str:
+    return password_hasher.hash(password)
 
 
-@lru_cache(maxsize=1)
-def get_jwks_client() -> jwt.PyJWKClient:
-    return jwt.PyJWKClient(
-        f"{get_supabase_url()}/auth/v1/.well-known/jwks.json",
-        lifespan=600,
-        timeout=5,
-    )
+def verify_password(password_hash: str, password: str) -> bool:
+    try:
+        return password_hasher.verify(password_hash, password)
+    except (VerifyMismatchError, InvalidHashError):
+        return False
 
 
-def get_signing_key(token: str) -> jwt.PyJWK:
-    kid = jwt.get_unverified_header(token).get("kid")
-    client = get_jwks_client()
-    signing_key = client.match_kid(client.get_signing_keys(), kid)
-    if signing_key is None:
-        raise jwt.PyJWKClientError(f"No signing key matches kid {kid!r}")
-    return signing_key
+def create_access_token(user_id: str) -> str:
+    settings = get_settings()
+    now = utc_now()
+    claims = {
+        "sub": user_id,
+        "type": ACCESS_TOKEN_TYPE,
+        "iat": now,
+        "exp": now + timedelta(minutes=settings.access_token_minutes),
+    }
+    return jwt.encode(claims, settings.jwt_secret, algorithm=ALGORITHM)
 
 
 def decode_access_token(token: str) -> Dict[str, Any]:
-    signing_key = get_signing_key(token)
-    return jwt.decode(
+    claims = jwt.decode(
         token,
-        signing_key.key,
-        algorithms=ALLOWED_ALGORITHMS,
-        audience=AUDIENCE,
-        issuer=f"{get_supabase_url()}/auth/v1",
+        get_settings().jwt_secret,
+        algorithms=[ALGORITHM],
         leeway=LEEWAY_SECONDS,
-        options={"require": ["exp", "sub"]},
+        options={"require": ["exp", "sub", "type"]},
     )
+    if claims["type"] != ACCESS_TOKEN_TYPE:
+        raise jwt.InvalidTokenError("Not an access token")
+    return claims
+
+
+def new_refresh_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_refresh_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def get_current_user_id(
@@ -58,15 +74,8 @@ def get_current_user_id(
     try:
         return decode_access_token(credentials.credentials)["sub"]
 
-    except jwt.PyJWKClientConnectionError as e:
-        logger.error("Could not fetch Supabase JWKS.", exc_info=e)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Authentication service unavailable",
-        )
-
     except jwt.PyJWTError as e:
-        logger.warning("Rejected access token: %s", e)
+        logger.info("Rejected access token: %s", e)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",

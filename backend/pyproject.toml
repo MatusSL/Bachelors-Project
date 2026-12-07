@@ -9,13 +9,16 @@ dependencies = [
     "langchain>=1.2.10",
     "psycopg[binary]>=3.2",
     "pydantic>=2.12.5",
-    "pyjwt[crypto]>=2.10",
+    "pyjwt>=2.10",
     "sqlmodel>=0.0.24",
     "uvicorn>=0.42.0",
     "openpyxl>=3.1.0",
     "langchain-openai>=1.8.7",
     "pydantic-settings>=2.16.4",
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "slowapi>=0.1.10",
+    "email-validator>=2.4.0",
 ]
 
 [dependency-groups]

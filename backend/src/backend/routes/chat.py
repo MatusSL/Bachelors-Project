@@ -1,7 +1,7 @@
 import logging
 from functools import lru_cache
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from backend.core.auth import get_current_user_id
 from backend.schemas.constants import ContextMessage
@@ -9,6 +9,7 @@ from backend.schemas.api import ChatRequest, ChatResponse
 from backend.core.build_orchestrator import build_orchestrator
 from backend.core.orchestrator import Orchestrator
 from backend.core.session_repository import add_message, get_session_by_id
+from backend.rate_limit import limiter
 from backend.schemas.exceptions import (
     AgentExecutionError,
     DatabaseError,
@@ -28,13 +29,15 @@ def get_orchestrator() -> Orchestrator:
 
 
 @router.post("/chat", response_model=ChatResponse)
+@limiter.limit("20/minute")
 def chat_endpoint(
-    request: ChatRequest,
+    request: Request,
+    body: ChatRequest,
     user_id: str = Depends(get_current_user_id),
     orchestrator: Orchestrator = Depends(get_orchestrator),
 ) -> ChatResponse:
     try:
-        session = get_session_by_id(request.session_id, user_id)
+        session = get_session_by_id(body.session_id, user_id)
     except DatabaseError:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -49,8 +52,8 @@ def chat_endpoint(
 
     try:
         user_message = add_message(
-            session_id=request.session_id,
-            message=ContextMessage(role="user", content=request.message)
+            session_id=body.session_id,
+            message=ContextMessage(role="user", content=body.message)
         )
     except DatabaseError:
         raise HTTPException(
@@ -61,8 +64,8 @@ def chat_endpoint(
     try:
         response = orchestrator.handle_message(
             user_id=user_id,
-            session_id=request.session_id,
-            user_input=request.message
+            session_id=body.session_id,
+            user_input=body.message
         )
     
     except AgentExecutionError:
