@@ -1,0 +1,38 @@
+{
+  "id": "other-cli-backup",
+  "expected_app_type": "other",
+  "description": "A command-line tool that backs up a folder to Amazon S3 on a schedule and restores it on demand.",
+  "max_turns": 8,
+  "default_answer": "Not sure, skip that.",
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "restore"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "s3",
+        "upload",
+        "backup"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "schedule",
+        "cron"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "credential",
+        "permission",
+        "access key"
+      ]
+    }
+  ]
+}

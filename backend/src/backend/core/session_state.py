@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from typing import List
 
-from backend.schemas.constants import AppType, ContextMessage, Schema
+from backend.schemas.constants import AppType, ContextMessage, Hints, Schema
 
 
 @dataclass
@@ -11,3 +11,5 @@ class SessionState:
     history: List[ContextMessage] = field(default_factory=list)
     active_agent_name: str = "router"
     completed: bool = False
+    domain_rules: str = ""
+    hints_map: Hints = field(default_factory=dict)

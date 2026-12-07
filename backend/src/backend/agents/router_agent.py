@@ -1,10 +1,17 @@
 import logging
+from typing import Literal
+
+from pydantic import BaseModel
 
 from backend.schemas.constants import AppType
 from backend.schemas.exceptions import AgentExecutionError
 
 
 logger = logging.getLogger(__name__)
+
+
+class RouterDecision(BaseModel):
+    app_type: Literal["WEB", "MOBILE", "API", "DESKTOP", "OTHER", "UNKNOWN"]
 
 
 ROUTING_PROMPT = """
@@ -86,13 +93,8 @@ Use this ONLY if:
 
 Rules:
 
-- Return ONLY one word.
-- Do NOT explain your reasoning.
-- Do NOT include punctuation.
-- Do NOT include additional text.
-
 - Prefer WEB, MOBILE, API, or DESKTOP if there is a clear match.
-- Use OTHER only when the project clearly does not fit WEB, MOBILE, API, DESKTOP, or GAMES.
+- Use OTHER only when the project clearly does not fit WEB, MOBILE, API or DESKTOP.
 - Use UNKNOWN only when there is insufficient information.
 
 
@@ -110,23 +112,9 @@ class RouterService:
         prompt = ROUTING_PROMPT.format(user_input=user_input)
 
         try:
-            response = self.runner.invoke_agent(self.router_agent, prompt)
-
+            decision: RouterDecision = self.runner.invoke_structured(self.router_agent, prompt)
         except AgentExecutionError:
-            logger.error(
-                "Failed to detect app type due to agent execution error.",
-            )
+            logger.error("Failed to detect app type due to agent execution error.")
             raise
-        
-        app_type = response.strip().upper()
 
-        mapping = {
-            "WEB": AppType.WEB,
-            "MOBILE": AppType.MOBILE,
-            "API": AppType.API,
-            "DESKTOP": AppType.DESKTOP,
-            "OTHER": AppType.OTHER,
-            "UNKNOWN": AppType.UNKNOWN,
-        }
-
-        return mapping.get(app_type, AppType.UNKNOWN)
+        return AppType(decision.app_type.lower())

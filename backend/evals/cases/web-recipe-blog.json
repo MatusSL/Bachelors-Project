@@ -1,0 +1,97 @@
+{
+  "id": "web-recipe-blog",
+  "expected_app_type": "web",
+  "description": "A public recipe blog website where anyone can read recipes and leave comments.",
+  "facts": {
+    "context.app_name": {
+      "answer": "Call it Spoonful.",
+      "value": "Spoonful"
+    },
+    "context.description": {
+      "answer": "A recipe blog with comments.",
+      "value": "recipe"
+    },
+    "context.target_audience": {
+      "answer": "Home cooks.",
+      "value": "home cooks"
+    },
+    "context.is_public": {
+      "answer": "Yes, public.",
+      "value": true
+    },
+    "ui.is_responsive": {
+      "answer": "Yes, responsive.",
+      "value": true
+    },
+    "ui.has_dark_mode": {
+      "answer": "Yes, there's a dark mode.",
+      "value": true
+    },
+    "data.has_user_generated_content": {
+      "answer": "Yes, readers post comments.",
+      "value": true
+    },
+    "data.has_search": {
+      "answer": "Yes, search recipes by ingredient.",
+      "value": true
+    },
+    "data.has_pagination": {
+      "answer": "Yes, recipe lists are paginated.",
+      "value": true
+    },
+    "non_functional.has_seo_requirements": {
+      "answer": "Yes, SEO matters a lot for us.",
+      "value": true
+    },
+    "non_functional.has_analytics": {
+      "answer": "Yes, we use analytics.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "comment",
+        "user-generated",
+        "user generated",
+        "xss",
+        "moderation"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "search"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "pagination",
+        "paginat"
+      ]
+    },
+    {
+      "priority": "LOW",
+      "any_of": [
+        "seo",
+        "meta"
+      ]
+    },
+    {
+      "priority": "LOW",
+      "any_of": [
+        "dark mode",
+        "theme"
+      ]
+    },
+    {
+      "priority": "LOW",
+      "any_of": [
+        "analytics",
+        "tracking"
+      ]
+    }
+  ]
+}

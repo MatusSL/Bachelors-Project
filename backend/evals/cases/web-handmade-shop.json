@@ -1,0 +1,127 @@
+{
+  "id": "web-handmade-shop",
+  "expected_app_type": "web",
+  "description": "I'm building an online shop in the browser where small artists sell handmade jewelry.",
+  "facts": {
+    "context.app_name": {
+      "answer": "It's called Gemstone Market.",
+      "value": "Gemstone Market"
+    },
+    "context.description": {
+      "answer": "Artists list jewelry, customers browse and buy it online.",
+      "value": "jewelry"
+    },
+    "context.target_audience": {
+      "answer": "Mostly shoppers aged 20 to 45 and the artists who sell.",
+      "value": "shoppers"
+    },
+    "context.is_public": {
+      "answer": "Yes, it's public on the internet.",
+      "value": true
+    },
+    "ui.is_responsive": {
+      "answer": "Yes, it must work on phones and desktops.",
+      "value": true
+    },
+    "auth.has_auth": {
+      "answer": "Yes, users log in.",
+      "value": true
+    },
+    "auth.auth_types": {
+      "answer": "Email and password, plus Google login.",
+      "value": [
+        "email",
+        "Google"
+      ]
+    },
+    "auth.has_roles": {
+      "answer": "Yes, there are different roles.",
+      "value": true
+    },
+    "auth.roles": {
+      "answer": "Buyer, seller and admin.",
+      "value": [
+        "buyer",
+        "seller",
+        "admin"
+      ]
+    },
+    "data.has_forms": {
+      "answer": "Yes, checkout and listing forms.",
+      "value": true
+    },
+    "data.has_file_upload": {
+      "answer": "Yes, sellers upload product photos.",
+      "value": true
+    },
+    "data.has_search": {
+      "answer": "Yes, product search with filters.",
+      "value": true
+    },
+    "integrations.has_payments": {
+      "answer": "Yes, card payments through Stripe.",
+      "value": true
+    },
+    "integrations.has_email_notifications": {
+      "answer": "Yes, order confirmation emails.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "payment",
+        "checkout",
+        "stripe"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "login",
+        "authentication",
+        "auth"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "role",
+        "permission",
+        "access control",
+        "authoriz"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "upload",
+        "photo",
+        "image"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "search",
+        "filter"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "responsive",
+        "mobile",
+        "screen"
+      ]
+    },
+    {
+      "priority": "LOW",
+      "any_of": [
+        "email",
+        "notification"
+      ]
+    }
+  ]
+}

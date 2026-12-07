@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { supabase } from "../services/supabase";
+import { useAuth } from "../context/useAuth";
 
 export default function AuthPage() {
+  const { login, register } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSignUp, setIsSignUp] = useState(false);
@@ -13,15 +14,13 @@ export default function AuthPage() {
     setError(null);
     setLoading(true);
 
-    const { error } = isSignUp
-      ? await supabase.auth.signUp({ email, password })
-      : await supabase.auth.signInWithPassword({ email, password });
-
-    if (error) {
-      setError(error.message);
+    try {
+      await (isSignUp ? register(email, password) : login(email, password));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   return (
@@ -52,7 +51,7 @@ export default function AuthPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            minLength={6}
+            minLength={8}
             className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm
                        focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
           />

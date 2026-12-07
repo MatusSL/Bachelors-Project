@@ -1,30 +1,36 @@
 [project]
-name = "backend"
+name = "testing-checklist-chatbot"
 version = "0.1.0"
-description = "Chatbot for creating checklists for software testing"
-readme = "README.md"
+description = "LLM chatbot that interviews you about a software project and generates a prioritized testing checklist"
 requires-python = ">=3.12"
 dependencies = [
-    "dotenv>=0.9.9",
     "fastapi>=0.135.2",
     "httpx>=0.28.1",
     "langchain>=1.2.10",
-    "langchain-ollama>=1.0.1",
+    "psycopg[binary]>=3.2",
     "pydantic>=2.12.5",
-    "ruff>=0.15.6",
-    "supabase>=2.28.3",
+    "pyjwt>=2.10",
+    "sqlmodel>=0.0.24",
     "uvicorn>=0.42.0",
     "openpyxl>=3.1.0",
+    "langchain-openai>=1.8.7",
+    "pydantic-settings>=2.16.4",
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "slowapi>=0.1.10",
+    "email-validator>=2.4.0",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=9.0.2",
     "ruff>=0.15.6",
+    "testcontainers[postgres]>=4.15.0",
 ]
 
 [tool.pytest.ini_options]
-pythonpath = "src"
+pythonpath = ["src", "."]
+markers = ["integration: tests that need a real PostgreSQL database"]
 
 [build-system]
 requires = ["setuptools>=64"]

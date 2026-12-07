@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 
+from backend.rate_limit import limiter
+
 
 @pytest.fixture
 def schema_dir() -> Path:
@@ -31,3 +33,10 @@ def clone_schema():
         return copy.deepcopy(schema)
 
     return _clone
+
+
+@pytest.fixture(autouse=True)
+def disable_rate_limits():
+    limiter.enabled = False
+    yield
+    limiter.enabled = True

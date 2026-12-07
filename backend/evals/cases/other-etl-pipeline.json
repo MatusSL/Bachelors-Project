@@ -1,0 +1,42 @@
+{
+  "id": "other-etl-pipeline",
+  "expected_app_type": "other",
+  "description": "A nightly ETL data pipeline that loads sales CSVs into a data warehouse.",
+  "max_turns": 8,
+  "default_answer": "Not sure, skip that.",
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "data quality",
+        "validation",
+        "malformed",
+        "schema"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "duplicate",
+        "idempoten",
+        "rerun",
+        "re-run"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "schedule",
+        "nightly"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "failure",
+        "retry",
+        "partial"
+      ]
+    }
+  ]
+}

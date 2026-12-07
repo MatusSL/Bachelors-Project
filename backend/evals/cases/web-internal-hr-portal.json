@@ -1,0 +1,102 @@
+{
+  "id": "web-internal-hr-portal",
+  "expected_app_type": "web",
+  "description": "We need an internal web portal for our HR team to manage vacation requests.",
+  "facts": {
+    "context.app_name": {
+      "answer": "The name is LeaveDesk.",
+      "value": "LeaveDesk"
+    },
+    "context.description": {
+      "answer": "Employees request vacation and managers approve it.",
+      "value": "vacation"
+    },
+    "context.target_audience": {
+      "answer": "Our 300 employees and their managers.",
+      "value": "employees"
+    },
+    "context.is_public": {
+      "answer": "No, it's internal only.",
+      "value": false
+    },
+    "auth.has_auth": {
+      "answer": "Yes, everyone logs in.",
+      "value": true
+    },
+    "auth.auth_types": {
+      "answer": "Single sign-on with our company Microsoft accounts.",
+      "value": [
+        "Microsoft"
+      ]
+    },
+    "auth.has_roles": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "auth.roles": {
+      "answer": "Employee, manager and HR admin.",
+      "value": [
+        "employee",
+        "manager",
+        "HR"
+      ]
+    },
+    "auth.has_admin_panel": {
+      "answer": "Yes, HR has an admin panel.",
+      "value": true
+    },
+    "data.has_forms": {
+      "answer": "Yes, the request form.",
+      "value": true
+    },
+    "data.has_database": {
+      "answer": "Yes, PostgreSQL.",
+      "value": true
+    },
+    "integrations.has_email_notifications": {
+      "answer": "Yes, managers get an email for each request.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "role",
+        "permission",
+        "approv",
+        "authoriz"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "sso",
+        "single sign",
+        "login",
+        "auth"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "form",
+        "validation",
+        "input"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "admin"
+      ]
+    },
+    {
+      "priority": "LOW",
+      "any_of": [
+        "email",
+        "notification"
+      ]
+    }
+  ]
+}

@@ -8,11 +8,6 @@ if TYPE_CHECKING:
     from backend.schemas.db import MessageModel
 
 
-QWEN2_5_MODEL = "qwen2.5:latest"
-GPT_MODEL = "gpt-oss:latest"
-MISTRAL_CL = "mistral-large-3:675b-cloud"
-
-
 type Schema = Dict[str, Any]
 type SchemaBlock = Dict[str, Any]
 type LLMResponse = Dict[str, Any]

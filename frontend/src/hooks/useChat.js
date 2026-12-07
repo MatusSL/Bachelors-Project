@@ -147,78 +147,61 @@ export function useChat() {
     setError(null);
     
     const tempUserMsg = {
-      id: null,
+      id: `pending-user-${crypto.randomUUID()}`,
       role: "user",
       content: text,
       timestamp: null
-    }
+    };
+    const draftId = `pending-reply-${crypto.randomUUID()}`;
 
-    setSessions(prev => {
-      const updated = prev?.map(s => {
-        if (s.id !== sessionId) return s;
+    const updateSession = (update) =>
+      setSessions(prev => prev?.map(s => (s.id === sessionId ? update(s) : s)));
 
-        if (s.messages === null) {
-          return {
-            ...s,
-            messages: [tempUserMsg],
-          };
-        }
+    const toMessage = (m) => ({
+      id: m.id,
+      role: m.role,
+      content: m.content,
+      timestamp: m.created_at,
+    });
 
-        return {
-          ...s,
-          messages: [...s.messages, tempUserMsg],
-        };
-      });
-
-      return updated;
-      });
+    updateSession(s => ({ ...s, messages: [...(s.messages ?? []), tempUserMsg] }));
 
     try {
-      const { status, user_message, reply_message, completed} = await api.sendMessage(sessionId, text);
-
-
-      const userMsg = {
-        id: user_message.id,
-        role: user_message.role,
-        content: user_message.content,
-        timestamp: user_message.created_at
-      }
-
-      setSessions(prev => {
-        const updated = prev?.map(s => {
-          if (s.id !== sessionId) return s;
-          return {
+      const { reply_message, completed } = await api.streamMessage(sessionId, text, {
+        onUserMessage: (userMessage) => {
+          updateSession(s => ({
             ...s,
-            updatedAt: userMsg.timestamp,
-            messages: s.messages.map(m => m === tempUserMsg ? userMsg : m),
-          };
-        });
-
-        return updated;
-       });
-      
-      const aiMsg = {
-        id: reply_message.id,
-        role: reply_message.role,
-        content: reply_message.content,
-        timestamp: reply_message.created_at,
-      };
-
-      setSessions(prev => {
-        const updated = prev.map(s => {
-          if (s.id !== sessionId) return s;
-          return {
-            ...s,
-            updatedAt: aiMsg.timestamp,
-            completed: completed,
-            messages: [...s.messages, aiMsg],
-          };
-        });
-
-        return updated;
+            updatedAt: userMessage.created_at,
+            messages: s.messages.map(m => (m.id === tempUserMsg.id ? toMessage(userMessage) : m)),
+          }));
+        },
+        onToken: (token) => {
+          updateSession(s => {
+            const last = s.messages.at(-1);
+            if (last?.id === draftId) {
+              return {
+                ...s,
+                messages: [...s.messages.slice(0, -1), { ...last, content: last.content + token }],
+              };
+            }
+            return {
+              ...s,
+              messages: [...s.messages, { id: draftId, role: "assistant", content: token, timestamp: null }],
+            };
+          });
+        },
       });
 
+      const aiMsg = toMessage(reply_message);
+      updateSession(s => ({
+        ...s,
+        updatedAt: aiMsg.timestamp,
+        completed,
+        messages: [...s.messages.filter(m => m.id !== draftId), aiMsg],
+      }));
+
     } catch (err) {
+      updateSession(s => ({ ...s, messages: s.messages.filter(m => m.id !== draftId) }));
       setError(err.message);
 
     } finally {

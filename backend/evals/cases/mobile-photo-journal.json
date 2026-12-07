@@ -1,0 +1,82 @@
+{
+  "id": "mobile-photo-journal",
+  "expected_app_type": "mobile",
+  "description": "A private photo journal app for iPhone where people keep a daily diary with pictures.",
+  "facts": {
+    "context.app_name": {
+      "answer": "Daybook.",
+      "value": "Daybook"
+    },
+    "context.description": {
+      "answer": "A daily diary with photos.",
+      "value": "diary"
+    },
+    "context.target_audience": {
+      "answer": "People who like journaling.",
+      "value": "journaling"
+    },
+    "context.platform": {
+      "answer": "iOS only.",
+      "value": [
+        "iOS"
+      ]
+    },
+    "device_features.has_camera": {
+      "answer": "Yes, users take photos in the app.",
+      "value": true
+    },
+    "device_features.has_storage_access": {
+      "answer": "Yes, they can pick photos from the library.",
+      "value": true
+    },
+    "data.has_local_storage": {
+      "answer": "Yes, entries are stored on the device.",
+      "value": true
+    },
+    "data.has_offline_mode": {
+      "answer": "Yes, it works fully offline.",
+      "value": true
+    },
+    "ui.has_dark_mode": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "distribution.has_in_app_purchases": {
+      "answer": "Yes, a premium subscription.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "camera",
+        "photo"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "permission",
+        "privacy",
+        "storage",
+        "library"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "offline",
+        "local"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "purchase",
+        "subscription",
+        "premium"
+      ]
+    }
+  ]
+}

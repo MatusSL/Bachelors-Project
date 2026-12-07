@@ -64,6 +64,10 @@ class Conversation:
         self.calls.append(kwargs)
         return self.reply_text
 
+    def stream_reply(self, **kwargs):
+        self.calls.append(kwargs)
+        return iter(self.reply_text.split(" "))
+
 
 class Checklist:
     def __init__(self, reply: str = "[HIGH PRIORITY]\n- test it") -> None:
@@ -73,6 +77,10 @@ class Checklist:
     def generate(self, **kwargs):
         self.calls.append(kwargs)
         return self.reply_text
+
+    def stream(self, **kwargs):
+        self.calls.append(kwargs)
+        return iter([self.reply_text])
 
 
 class SpecialistGenerator:
@@ -297,9 +305,67 @@ def test_handle_message_builds_dynamic_specialist_for_other_app_type(monkeypatch
     assert len(harness.specialist_generator.calls[0]["schemas"]) == 4
     assert state.schema == {"type": "custom-agent", "context": {"name": ""}}
     assert state.active_agent_name == "custom-agent"
-    specialist = harness.orchestrator.registry.get(AppType.OTHER)
-    assert specialist.get_domain_rules() == "custom domain rules"
-    assert specialist.get_hints_map() == {"context.name": "custom name"}
+    assert state.domain_rules == "custom domain rules"
+    assert state.hints_map == {"context.name": "custom name"}
+    assert harness.conversation.calls[0]["domain_rules"] == "custom domain rules"
+    assert harness.conversation.calls[0]["missing_questions"] == [
+        {"field": "context.name", "question_hint": "custom name"}
+    ]
+    shared = harness.orchestrator.registry.get(AppType.OTHER)
+    assert shared.get_domain_rules() == ""
+    assert shared.get_hints_map() == {}
+
+
+def test_handle_message_marks_generated_specialist_as_other_when_router_is_unsure(monkeypatch, schema_dir):
+    state = SessionState(
+        app_type=AppType.UNKNOWN,
+        schema={},
+        history=[ContextMessage("user", "something unusual")],
+    )
+    install_repository_fakes(monkeypatch, state)
+    harness = build_harness(schema_dir, app_type=AppType.UNKNOWN)
+
+    harness.orchestrator.handle_message("u1", "s1", "something unusual")
+
+    assert len(harness.specialist_generator.calls) == 1
+    assert state.app_type == AppType.OTHER
+
+
+def test_handle_message_uses_static_specialist_for_built_in_app_type(monkeypatch, schema_dir):
+    state = SessionState(
+        app_type=AppType.UNKNOWN,
+        schema={},
+        history=[ContextMessage("user", "Build a public CRM")],
+        domain_rules="stale rules",
+        hints_map={"context.name": "stale hint"},
+    )
+    install_repository_fakes(monkeypatch, state)
+    harness = build_harness(schema_dir, app_type=AppType.WEB)
+
+    harness.orchestrator.handle_message("u1", "s1", "Build a public CRM")
+
+    assert harness.conversation.calls[0]["domain_rules"] != "stale rules"
+    assert harness.conversation.calls[0]["missing_questions"][0]["question_hint"] == "name of the web application"
+
+
+def test_handle_message_uses_persisted_specialist_on_later_turns(monkeypatch, schema_dir):
+    state = SessionState(
+        app_type=AppType.OTHER,
+        schema={"type": "custom-agent", "context": {"name": ""}},
+        history=[ContextMessage("user", "it is a CLI")],
+        domain_rules="persisted rules",
+        hints_map={"context.name": "persisted hint"},
+    )
+    install_repository_fakes(monkeypatch, state)
+    harness = build_harness(schema_dir, app_type=AppType.OTHER)
+
+    harness.orchestrator.handle_message("u1", "s1", "it is a CLI")
+
+    assert harness.specialist_generator.calls == []
+    assert harness.conversation.calls[0]["domain_rules"] == "persisted rules"
+    assert harness.conversation.calls[0]["missing_questions"] == [
+        {"field": "context.name", "question_hint": "persisted hint"}
+    ]
 
 
 def test_handle_message_wraps_database_error_while_loading_state(monkeypatch, schema_dir):
@@ -362,3 +428,48 @@ def test_normalized_wraps_text_with_matching_title_header(schema_dir):
     assert harness.orchestrator.normalized("TITLE", "body") == (
         "\n------ TITLE ------\nbody\n-------------" "------\n"
     )
+
+
+def test_prepare_turn_returns_none_for_fallback_state(monkeypatch, schema_dir):
+    install_repository_fakes(monkeypatch, SessionState(active_agent_name="fallback"))
+
+    assert build_harness(schema_dir).orchestrator.prepare_turn("u1", "s1", "hi") is None
+
+
+def test_streamed_conversation_turn_is_saved_after_finishing(monkeypatch, schema_dir):
+    state = SessionState(
+        app_type=AppType.UNKNOWN,
+        schema={},
+        history=[ContextMessage("user", "Build a public CRM")],
+    )
+    saved_messages, updated_states = install_repository_fakes(monkeypatch, state)
+    harness = build_harness(schema_dir, app_type=AppType.WEB)
+
+    turn = harness.orchestrator.prepare_turn("u1", "s1", "Build a public CRM")
+    tokens = list(harness.orchestrator.stream_reply(turn))
+
+    assert turn.kind == "conversation"
+    assert tokens == ["next", "question"]
+    assert saved_messages == []
+
+    response = harness.orchestrator.finish_turn(turn, "".join(tokens))
+
+    assert saved_messages == [ContextMessage(role="assistant", content="nextquestion")]
+    assert updated_states == [state]
+    assert response.completed is False
+
+
+def test_streamed_checklist_turn_marks_session_complete(monkeypatch, schema_dir):
+    state = SessionState(
+        app_type=AppType.WEB,
+        schema={"type": "web-application", "notes": ""},
+        history=[ContextMessage("user", "done")],
+    )
+    install_repository_fakes(monkeypatch, state)
+    harness = build_harness(schema_dir)
+
+    turn = harness.orchestrator.prepare_turn("u1", "s1", "done")
+
+    assert turn.kind == "checklist"
+    assert list(harness.orchestrator.stream_reply(turn)) == ["[HIGH PRIORITY]\n- test it"]
+    assert harness.orchestrator.finish_turn(turn, "x").completed is True

@@ -1,0 +1,89 @@
+{
+  "id": "mobile-banking",
+  "expected_app_type": "mobile",
+  "description": "A mobile banking app for a small credit union, available from the App Store and Google Play.",
+  "facts": {
+    "context.app_name": {
+      "answer": "UnionPay Mobile.",
+      "value": "UnionPay Mobile"
+    },
+    "context.description": {
+      "answer": "Check balances and send transfers.",
+      "value": "balances"
+    },
+    "context.target_audience": {
+      "answer": "Members of the credit union.",
+      "value": "members"
+    },
+    "context.platform": {
+      "answer": "iOS and Android.",
+      "value": [
+        "iOS",
+        "Android"
+      ]
+    },
+    "auth.has_auth": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "auth.has_biometric_auth": {
+      "answer": "Yes, Face ID and fingerprint login.",
+      "value": true
+    },
+    "auth.session_management.has_session_expiry": {
+      "answer": "Yes, sessions expire after 5 minutes.",
+      "value": true
+    },
+    "auth.session_management.has_auto_lock": {
+      "answer": "Yes, the app locks when backgrounded.",
+      "value": true
+    },
+    "device_features.has_biometrics": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "device_features.has_push_notifications": {
+      "answer": "Yes, transaction alerts.",
+      "value": true
+    },
+    "integrations.has_api": {
+      "answer": "Yes, the core banking API.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "biometric",
+        "face id",
+        "fingerprint"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "session",
+        "timeout",
+        "expir",
+        "lock"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "transfer",
+        "transaction",
+        "balance"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "push",
+        "notification",
+        "alert"
+      ]
+    }
+  ]
+}

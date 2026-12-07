@@ -1,0 +1,92 @@
+{
+  "id": "desktop-invoice-tool",
+  "expected_app_type": "desktop",
+  "description": "A Windows desktop application for small businesses to create and print invoices.",
+  "facts": {
+    "context.app_name": {
+      "answer": "BillWise.",
+      "value": "BillWise"
+    },
+    "context.description": {
+      "answer": "Create, print and export invoices.",
+      "value": "invoices"
+    },
+    "context.target_audience": {
+      "answer": "Small business owners.",
+      "value": "small business"
+    },
+    "context.app_framework": {
+      "answer": "It's built with .NET WPF.",
+      "value": "WPF"
+    },
+    "context.supported_os": {
+      "answer": "Windows 10 and 11.",
+      "value": [
+        "Windows"
+      ]
+    },
+    "installation.has_installer": {
+      "answer": "Yes, an MSI installer.",
+      "value": true
+    },
+    "installation.has_auto_updater": {
+      "answer": "Yes, it updates itself.",
+      "value": true
+    },
+    "installation.has_license_activation": {
+      "answer": "Yes, a license key.",
+      "value": true
+    },
+    "data.has_import_export": {
+      "answer": "Yes, export to PDF and CSV.",
+      "value": true
+    },
+    "data.has_local_database": {
+      "answer": "Yes, SQLite.",
+      "value": true
+    },
+    "os_integration.has_printing": {
+      "answer": "Yes, printing invoices is essential.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "print"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "install",
+        "update",
+        "upgrade"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "license",
+        "activation"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "export",
+        "pdf",
+        "csv",
+        "import"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "database",
+        "data"
+      ]
+    }
+  ]
+}

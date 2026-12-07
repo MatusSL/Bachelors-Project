@@ -2,17 +2,17 @@ from __future__ import annotations
 
 import pytest
 
-from backend.agents.validation_agent import ValidationService
+from backend.agents.validation_agent import ExtractedUpdates, ValidationService
 from backend.schemas.constants import ContextMessage
 from backend.schemas.exceptions import AgentExecutionError
 
 
 class StubRunner:
     def __init__(self, response: str = '{"updates": []}') -> None:
-        self.response = response
+        self.response = ExtractedUpdates.model_validate_json(response)
         self.prompts: list[str] = []
 
-    def invoke_agent(self, agent, prompt: str) -> str:
+    def invoke_structured(self, runnable, prompt: str) -> ExtractedUpdates:
         self.prompts.append(prompt)
         return self.response
 
@@ -139,19 +139,6 @@ def test_format_target_fields_includes_types_and_hints(service, web_schema):
     assert "- auth.auth_types (list) — auth methods" in text
 
 
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ('```json\n{"updates": []}\n```', '{"updates": []}'),
-        ('```\n{"updates": []}\n```', '{"updates": []}'),
-        ('  {"updates": []}  ', '{"updates": []}'),
-        ("```json", ""),
-    ],
-)
-def test_strip_markdown_handles_json_fences(service, raw, expected):
-    assert service._strip_markdown(raw) == expected
-
-
 def test_extract_updates_returns_empty_without_user_history(web_schema):
     runner = StubRunner('{"updates": [{"field": "context.app_name", "value": "X", "confidence": 1}]}')
     service = ValidationService(runner=runner, agent=object())
@@ -163,7 +150,6 @@ def test_extract_updates_returns_empty_without_user_history(web_schema):
 def test_extract_updates_normalizes_only_confident_targeted_existing_non_empty_values(web_schema):
     runner = StubRunner(
         """
-        ```json
         {
           "updates": [
             {"field": "context.app_name", "value": " Atlas ", "confidence": 0.99},
@@ -177,7 +163,6 @@ def test_extract_updates_normalizes_only_confident_targeted_existing_non_empty_v
             {"field": "auth.has_roles", "value": "maybe", "confidence": 1.0}
           ]
         }
-        ```
         """
     )
     service = ValidationService(runner=runner, agent=object())
@@ -209,19 +194,9 @@ def test_extract_updates_normalizes_only_confident_targeted_existing_non_empty_v
     assert "LATEST EXCHANGE" in runner.prompts[0]
 
 
-def test_extract_updates_returns_empty_for_invalid_json(web_schema):
-    service = ValidationService(runner=StubRunner("not json"), agent=object())
-
-    assert service.extract_updates(
-        [ContextMessage("user", "Atlas")],
-        web_schema,
-        [{"field": "context.app_name", "question_hint": "name"}],
-    ) == {}
-
-
 def test_extract_updates_propagates_agent_execution_errors(web_schema):
     class FailingRunner:
-        def invoke_agent(self, agent, prompt: str) -> str:
+        def invoke_structured(self, runnable, prompt: str):
             raise AgentExecutionError()
 
     service = ValidationService(runner=FailingRunner(), agent=object())

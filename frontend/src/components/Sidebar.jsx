@@ -1,5 +1,5 @@
 import { MessageSquare, Plus, Trash2, CheckCircle, ChevronLeft, LogOut } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 function groupSessions(sessions) {
   const now = new Date();
@@ -21,7 +21,7 @@ function groupSessions(sessions) {
 }
 
 export default function Sidebar({ sessions, activeSessionId, onSelect, onNew, onDelete, onClose }) {
-  const { user, signOut } = useAuth();
+  const { user, logout } = useAuth();
   const groups = sessions ? groupSessions(sessions) : { Today: [], Yesterday: [], 'This week': [], Older: [] };
 
   return (
@@ -92,7 +92,7 @@ export default function Sidebar({ sessions, activeSessionId, onSelect, onNew, on
           {user?.email}
         </div>
         <button
-          onClick={signOut}
+          onClick={logout}
           className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm
                      text-slate-400 hover:text-white hover:bg-slate-700/60 transition-colors"
         >

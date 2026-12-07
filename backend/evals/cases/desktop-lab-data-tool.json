@@ -1,0 +1,87 @@
+{
+  "id": "desktop-lab-data-tool",
+  "expected_app_type": "desktop",
+  "description": "A desktop tool for university labs to import measurement files and plot the results.",
+  "facts": {
+    "context.app_name": {
+      "answer": "LabPlot Studio.",
+      "value": "LabPlot Studio"
+    },
+    "context.description": {
+      "answer": "Imports measurement files and plots graphs.",
+      "value": "measurement"
+    },
+    "context.target_audience": {
+      "answer": "Researchers and students in physics labs.",
+      "value": "researchers"
+    },
+    "context.app_framework": {
+      "answer": "Qt with Python.",
+      "value": "Qt"
+    },
+    "context.supported_os": {
+      "answer": "Windows and Linux.",
+      "value": [
+        "Windows",
+        "Linux"
+      ]
+    },
+    "data.has_file_operations": {
+      "answer": "Yes.",
+      "value": true
+    },
+    "data.supported_file_formats": {
+      "answer": "CSV and HDF5.",
+      "value": [
+        "CSV",
+        "HDF5"
+      ]
+    },
+    "data.has_import_export": {
+      "answer": "Yes, export plots as PNG and SVG.",
+      "value": true
+    },
+    "data.has_large_file_handling": {
+      "answer": "Yes, files can be a few gigabytes.",
+      "value": true
+    },
+    "integrations.has_plugin_system": {
+      "answer": "Yes, users can write Python plugins.",
+      "value": true
+    }
+  },
+  "expected_checklist": [
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "import",
+        "file format",
+        "csv",
+        "hdf5",
+        "parse"
+      ]
+    },
+    {
+      "priority": "HIGH",
+      "any_of": [
+        "large file",
+        "memory",
+        "gigabyte"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "plugin"
+      ]
+    },
+    {
+      "priority": "MEDIUM",
+      "any_of": [
+        "export",
+        "png",
+        "svg"
+      ]
+    }
+  ]
+}
