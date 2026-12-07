@@ -1,28 +1,14 @@
-import os
-
-from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 
-load_dotenv()
-
-DEFAULT_LMSTUDIO_BASE_URL = "http://localhost:1234/v1"
-DEFAULT_QWEN_MODEL = "qwen2.5-7b-instruct"
-DEFAULT_GPT_MODEL = "openai/gpt-oss-20b"
+from backend.config import get_settings
 
 
-def qwen_model_id() -> str:
-    return os.getenv("LMSTUDIO_QWEN_MODEL", DEFAULT_QWEN_MODEL)
-
-
-def gpt_model_id() -> str:
-    return os.getenv("LMSTUDIO_GPT_MODEL", DEFAULT_GPT_MODEL)
-
-
-def lmstudio_model(model: str, temperature: float) -> ChatOpenAI:
+def chat_model(model: str, temperature: float) -> ChatOpenAI:
+    settings = get_settings()
     return ChatOpenAI(
         model=model,
         temperature=temperature,
-        base_url=os.getenv("LMSTUDIO_BASE_URL", DEFAULT_LMSTUDIO_BASE_URL),
-        api_key="lm-studio",
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key,
         max_retries=0,
     )

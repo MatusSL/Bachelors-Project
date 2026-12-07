@@ -1,6 +1,6 @@
 import pytest
 
-from backend.database import connection
+from backend.database.connection import to_sqlalchemy_url
 
 
 @pytest.mark.parametrize(
@@ -12,14 +12,5 @@ from backend.database import connection
         ("sqlite:///local.db", "sqlite"),
     ],
 )
-def test_get_database_url_uses_psycopg_for_plain_postgres_urls(monkeypatch, raw, expected):
-    monkeypatch.setenv("DATABASE_URL", raw)
-
-    assert connection.get_database_url().drivername == expected
-
-
-def test_get_database_url_requires_env_var(monkeypatch):
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-
-    with pytest.raises(ValueError):
-        connection.get_database_url()
+def test_to_sqlalchemy_url_uses_psycopg_for_plain_postgres_urls(raw, expected):
+    assert to_sqlalchemy_url(raw).drivername == expected

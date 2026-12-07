@@ -4,7 +4,6 @@ version = "0.1.0"
 description = "LLM chatbot that interviews you about a software project and generates a prioritized testing checklist"
 requires-python = ">=3.12"
 dependencies = [
-    "dotenv>=0.9.9",
     "fastapi>=0.135.2",
     "httpx>=0.28.1",
     "langchain>=1.2.10",
@@ -15,6 +14,7 @@ dependencies = [
     "uvicorn>=0.42.0",
     "openpyxl>=3.1.0",
     "langchain-openai>=1.8.7",
+    "pydantic-settings>=2.16.4",
 ]
 
 [dependency-groups]

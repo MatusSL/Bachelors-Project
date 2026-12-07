@@ -44,7 +44,7 @@ class FakeJWKSClient:
 
 @pytest.fixture(autouse=True)
 def supabase_env(monkeypatch):
-    monkeypatch.setenv("SUPABASE_URL", SUPABASE_URL)
+    monkeypatch.setattr(auth, "get_supabase_url", lambda: SUPABASE_URL)
     monkeypatch.setattr(auth, "get_jwks_client", lambda: FakeJWKSClient())
 
 
@@ -132,10 +132,3 @@ def test_unreachable_jwks_endpoint_returns_503(monkeypatch):
         call(make_token())
 
     assert exc.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
-
-
-def test_missing_supabase_url_is_a_configuration_error(monkeypatch):
-    monkeypatch.delenv("SUPABASE_URL")
-
-    with pytest.raises(ValueError):
-        auth.get_supabase_url()

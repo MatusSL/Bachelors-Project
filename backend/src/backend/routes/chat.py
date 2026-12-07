@@ -1,4 +1,5 @@
 import logging
+from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -6,6 +7,7 @@ from backend.core.auth import get_current_user_id
 from backend.schemas.constants import ContextMessage
 from backend.schemas.api import ChatRequest, ChatResponse
 from backend.core.build_orchestrator import build_orchestrator
+from backend.core.orchestrator import Orchestrator
 from backend.core.session_repository import add_message, get_session_by_id
 from backend.schemas.exceptions import (
     AgentExecutionError,
@@ -19,10 +21,18 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-active_orchestrator = build_orchestrator()
+
+@lru_cache(maxsize=1)
+def get_orchestrator() -> Orchestrator:
+    return build_orchestrator()
+
 
 @router.post("/chat", response_model=ChatResponse)
-def chat_endpoint(request: ChatRequest, user_id: str = Depends(get_current_user_id)) -> ChatResponse:
+def chat_endpoint(
+    request: ChatRequest,
+    user_id: str = Depends(get_current_user_id),
+    orchestrator: Orchestrator = Depends(get_orchestrator),
+) -> ChatResponse:
     try:
         session = get_session_by_id(request.session_id, user_id)
     except DatabaseError:
@@ -49,7 +59,7 @@ def chat_endpoint(request: ChatRequest, user_id: str = Depends(get_current_user_
         )
     
     try:
-        response = active_orchestrator.handle_message(
+        response = orchestrator.handle_message(
             user_id=user_id,
             session_id=request.session_id,
             user_input=request.message

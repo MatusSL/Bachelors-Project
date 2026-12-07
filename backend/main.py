@@ -1,20 +1,18 @@
 import logging
-import os
-from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from backend.core.auth import get_supabase_url
-from backend.database.connection import get_engine
+from backend.config import get_settings
 from backend.routes import chat, sessions
 
 
-log_level = os.getenv("LOG_LEVEL", "INFO").upper()
+settings = get_settings()
+
 logging.basicConfig(
-    level=getattr(logging, log_level),
+    level=settings.log_level.upper(),
     format="%(asctime)s %(levelname)s %(name)s - %(message)s"
 )
 
@@ -24,18 +22,11 @@ for noise in ("httpx", "httpcore", "hpack", "openai", "asyncio"):
 logger = logging.getLogger(__name__)
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    get_supabase_url()
-    get_engine()
-    yield
-
-
-app = FastAPI(lifespan=lifespan)
+app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

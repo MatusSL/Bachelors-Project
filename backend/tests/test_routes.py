@@ -179,7 +179,7 @@ def test_chat_endpoint_rejects_missing_session(monkeypatch):
     monkeypatch.setattr(chat, "get_session_by_id", lambda session_id, user_id: None)
 
     with pytest.raises(HTTPException) as exc:
-        chat.chat_endpoint(chat.ChatRequest(session_id="missing", message="hello"), user_id="u1")
+        chat.chat_endpoint(chat.ChatRequest(session_id="missing", message="hello"), user_id="u1", orchestrator=None)
 
     assert exc.value.status_code == status.HTTP_404_NOT_FOUND
     assert exc.value.detail == "Session not found."
@@ -189,7 +189,7 @@ def test_chat_endpoint_translates_session_lookup_database_error(monkeypatch):
     monkeypatch.setattr(chat, "get_session_by_id", lambda session_id, user_id: (_ for _ in ()).throw(DatabaseError()))
 
     with pytest.raises(HTTPException) as exc:
-        chat.chat_endpoint(chat.ChatRequest(session_id="s1", message="hello"), user_id="u1")
+        chat.chat_endpoint(chat.ChatRequest(session_id="s1", message="hello"), user_id="u1", orchestrator=None)
 
     assert exc.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
 
@@ -206,9 +206,8 @@ def test_chat_endpoint_saves_user_message_runs_orchestrator_and_returns_response
                 completed=True,
             )
 
-    monkeypatch.setattr(chat, "active_orchestrator", Orchestrator())
 
-    response = chat.chat_endpoint(chat.ChatRequest(session_id="s1", message="hello"), user_id="u1")
+    response = chat.chat_endpoint(chat.ChatRequest(session_id="s1", message="hello"), user_id="u1", orchestrator=Orchestrator())
 
     assert response.status == 200
     assert response.user_message.role == "user"
@@ -234,10 +233,9 @@ def test_chat_endpoint_translates_expected_orchestrator_errors(monkeypatch, erro
         def handle_message(self, user_id, session_id, user_input):
             raise error
 
-    monkeypatch.setattr(chat, "active_orchestrator", Orchestrator())
 
     with pytest.raises(HTTPException) as exc:
-        chat.chat_endpoint(chat.ChatRequest(session_id="s1", message="hello"), user_id="u1")
+        chat.chat_endpoint(chat.ChatRequest(session_id="s1", message="hello"), user_id="u1", orchestrator=Orchestrator())
 
     assert exc.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
     assert exc.value.detail == detail
@@ -248,7 +246,7 @@ def test_chat_endpoint_translates_user_message_save_database_error(monkeypatch):
     monkeypatch.setattr(chat, "add_message", lambda session_id, message: (_ for _ in ()).throw(DatabaseError()))
 
     with pytest.raises(HTTPException) as exc:
-        chat.chat_endpoint(chat.ChatRequest(session_id="s1", message="hello"), user_id="u1")
+        chat.chat_endpoint(chat.ChatRequest(session_id="s1", message="hello"), user_id="u1", orchestrator=None)
 
     assert exc.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
     assert exc.value.detail == "Failed to save message."
@@ -262,10 +260,9 @@ def test_chat_endpoint_translates_unexpected_orchestrator_error(monkeypatch):
         def handle_message(self, user_id, session_id, user_input):
             raise RuntimeError("boom")
 
-    monkeypatch.setattr(chat, "active_orchestrator", Orchestrator())
 
     with pytest.raises(HTTPException) as exc:
-        chat.chat_endpoint(chat.ChatRequest(session_id="s1", message="hello"), user_id="u1")
+        chat.chat_endpoint(chat.ChatRequest(session_id="s1", message="hello"), user_id="u1", orchestrator=Orchestrator())
 
     assert exc.value.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert exc.value.detail == "Unexpected server error."

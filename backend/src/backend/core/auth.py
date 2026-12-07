@@ -1,14 +1,12 @@
 import logging
-import os
 from functools import lru_cache
 from typing import Any, Dict
 
 import jwt
-from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-load_dotenv()
+from backend.config import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -20,10 +18,7 @@ LEEWAY_SECONDS = 10
 
 
 def get_supabase_url() -> str:
-    url = os.getenv("SUPABASE_URL")
-    if not url:
-        raise ValueError("SUPABASE_URL must be set")
-    return url.rstrip("/")
+    return get_settings().supabase_url.rstrip("/")
 
 
 @lru_cache(maxsize=1)

@@ -25,7 +25,7 @@ Developed and tested on a MacBook Pro M4 Pro with 24 GB RAM. Local LM Studio mod
   lms get openai/gpt-oss-20b
   lms server start
   ```
-  Run `lms ls` to see the model identifiers; if they differ from the defaults, set `LMSTUDIO_QWEN_MODEL` / `LMSTUDIO_GPT_MODEL` in `backend/.env`.
+  Run `lms ls` to see the model identifiers; if they differ from the defaults, set `LLM_FAST_MODEL` / `LLM_REASONING_MODEL` in `backend/.env`.
 - A [Supabase](https://supabase.com) project — used for authentication and as the PostgreSQL database
 
 ---
@@ -47,10 +47,10 @@ DATABASE_URL=postgresql://postgres.<project-ref>:<password>@<region>.pooler.supa
 # Used to verify login tokens against the project's public signing keys (JWKS)
 SUPABASE_URL=https://<your-project>.supabase.co
 LOG_LEVEL=INFO          # optional, defaults to INFO
-# optional LM Studio overrides (defaults shown)
-LMSTUDIO_BASE_URL=http://localhost:1234/v1
-LMSTUDIO_QWEN_MODEL=qwen2.5-7b-instruct
-LMSTUDIO_GPT_MODEL=openai/gpt-oss-20b
+# optional model server overrides (defaults shown)
+LLM_BASE_URL=http://localhost:1234/v1
+LLM_FAST_MODEL=qwen2.5-7b-instruct
+LLM_REASONING_MODEL=openai/gpt-oss-20b
 ```
 
 The backend verifies Supabase access tokens locally with the project's asymmetric JWT signing keys (the default for new projects; older projects can migrate under *Project Settings → JWT Keys*).
