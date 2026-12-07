@@ -23,8 +23,15 @@ active_orchestrator = build_orchestrator()
 
 @router.post("/chat", response_model=ChatResponse)
 def chat_endpoint(request: ChatRequest, user_id: str = Depends(get_current_user_id)) -> ChatResponse:
-    session = get_session_by_id(request.session_id, user_id)
-    if session.id == "0":
+    try:
+        session = get_session_by_id(request.session_id, user_id)
+    except DatabaseError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database unavailable."
+        )
+
+    if session is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found."

@@ -2,6 +2,7 @@ import logging
 from typing import Dict, List
 
 from backend.agents.specialist.base_agent import BaseSpecialistAgent
+from backend.agents.specialist.other_agent import OtherAgent
 from backend.core.agent_registry import AgentRegistry
 from backend.core.session_manager import EXCLUDED_BLOCKS, SessionManager
 from backend.core.session_state import SessionState
@@ -56,7 +57,7 @@ class Orchestrator:
         if state.app_type == AppType.UNKNOWN:
             self.handle_unknown_app(user_input, state)
 
-        specialist = self.registry.get(state.app_type)
+        specialist = self.get_specialist(state)
 
         prev_block = self.session_manager.get_next_block(state.schema)
         prev_missing_fields = self.session_manager.find_missing_fields(prev_block)
@@ -135,14 +136,21 @@ class Orchestrator:
                 schemas=self.session_manager.load_all_schemas(),
             )
 
+            state.app_type = AppType.OTHER
             state.schema = new_specialist_definition.schema
             state.active_agent_name = state.schema["type"]
-            specialist.set_domain_rules(new_specialist_definition.domain_rules)
-            specialist.set_hints_map(new_specialist_definition.hints_map)
+            state.domain_rules = new_specialist_definition.domain_rules
+            state.hints_map = new_specialist_definition.hints_map
 
         else:
             state.schema = schema
             state.active_agent_name = app_type.value
+
+    def get_specialist(self, state: SessionState) -> BaseSpecialistAgent:
+        if state.app_type == AppType.OTHER:
+            return OtherAgent(domain_rules=state.domain_rules, hints_map=state.hints_map)
+
+        return self.registry.get(state.app_type)
 
     def get_updates(
         self, state: SessionState, missing_questions: List[Dict] | None = None

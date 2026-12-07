@@ -1,36 +1,46 @@
+import uuid
 from datetime import datetime, timezone
-from enum import Enum
+from typing import Any
+
+from pydantic import BaseModel
+from pydantic import Field as PydanticField
+from sqlalchemy import JSON, DateTime, Text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlmodel import Field, SQLModel
 
 from backend.schemas.constants import AppType, Schema
-from pydantic import BaseModel, Field
 
 
-class Table(str, Enum):
-    SESSIONS = "sessions"
-    MESSAGES = "messages"
-    def __str__(self) -> str:
-        return self.value
+JSONType = JSON().with_variant(JSONB(), "postgresql")
 
-class Session(str, Enum):
-    ID = "id"
-    TITLE = "title"
-    APP_TYPE = "app_type"
-    COMPLETED = "completed"
-    SCHEMA = "schema"
-    CREATED_AT = "created_at"
-    UPDATED_AT = "updated_at"
-    USER_ID = "user_id"
-    def __str__(self) -> str:
-        return self.value
 
-class Message(str, Enum):
-    ID = "id"
-    SESSION_ID = "session_id"
-    ROLE = "role"
-    CONTENT = "content"
-    CREATED_AT = "created_at"
-    def __str__(self) -> str:
-        return self.value
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class SessionRecord(SQLModel, table=True):
+    __tablename__ = "sessions"  # type: ignore[assignment]
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(index=True)
+    title: str = ""
+    app_type: str | None = None
+    completed: bool = False
+    json_schema: dict[str, Any] | None = Field(default=None, sa_type=JSONType)
+    domain_rules: str | None = Field(default=None, sa_type=Text)
+    hints_map: dict[str, str] | None = Field(default=None, sa_type=JSONType)
+    created_at: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
+    updated_at: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
+
+
+class MessageRecord(SQLModel, table=True):
+    __tablename__ = "messages"  # type: ignore[assignment]
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    session_id: uuid.UUID = Field(foreign_key="sessions.id", ondelete="CASCADE", index=True)
+    role: str
+    content: str = Field(sa_type=Text)
+    created_at: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
 
 
 class SessionModel(BaseModel):
@@ -40,11 +50,12 @@ class SessionModel(BaseModel):
     completed: bool
     json_schema: Schema | None
     user_id: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class MessageModel(BaseModel):
-    # id: str
     session_id: str
     role: str
     content: str
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = PydanticField(default_factory=utc_now)

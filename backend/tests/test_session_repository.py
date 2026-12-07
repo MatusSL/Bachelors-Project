@@ -1,250 +1,179 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+import uuid
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 
 import pytest
-from httpx import HTTPError
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, create_engine, select
 
 from backend.core import session_repository as repo
 from backend.core.session_state import SessionState
 from backend.schemas.constants import AppType, ContextMessage
-from backend.schemas.db import Message, Session, Table
+from backend.schemas.db import MessageRecord, SessionRecord
 from backend.schemas.exceptions import DatabaseError
 
 
-@dataclass
-class Response:
-    data: object
+USER = str(uuid.uuid4())
+OTHER_USER = str(uuid.uuid4())
+BASE_TIME = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
-class FakeQuery:
-    def __init__(self, response: Response | Exception | None = None) -> None:
-        self.response = response if response is not None else Response([])
-        self.operations: list[tuple] = []
-
-    def select(self, *args):
-        self.operations.append(("select", args))
-        return self
-
-    def insert(self, payload):
-        self.operations.append(("insert", payload))
-        return self
-
-    def update(self, payload):
-        self.operations.append(("update", payload))
-        return self
-
-    def delete(self):
-        self.operations.append(("delete",))
-        return self
-
-    def eq(self, field, value):
-        self.operations.append(("eq", field, value))
-        return self
-
-    def order(self, field, desc=False):
-        self.operations.append(("order", field, desc))
-        return self
-
-    def execute(self):
-        self.operations.append(("execute",))
-        if isinstance(self.response, Exception):
-            raise self.response
-        return self.response
-
-
-class FakeSupabase:
-    def __init__(self, query: FakeQuery) -> None:
-        self.query = query
-        self.tables: list[Table] = []
-
-    def table(self, table):
-        self.tables.append(table)
-        return self.query
-
-
-def install_fake_supabase(monkeypatch, response: Response | Exception | None = None):
-    query = FakeQuery(response)
-    supabase = FakeSupabase(query)
-    monkeypatch.setattr(repo, "get_supabase", lambda: supabase)
-    return supabase, query
-
-
-@pytest.mark.parametrize("response", [Response(None), Response([])])
-def test_is_valid_response_rejects_missing_or_empty_data(response):
-    assert repo.is_valid_response(response) is False
-
-
-def test_is_valid_response_accepts_non_empty_data():
-    assert repo.is_valid_response(Response([{"id": "1"}])) is True
-
-
-def test_create_session_returns_created_model(monkeypatch):
-    supabase, query = install_fake_supabase(
-        monkeypatch,
-        Response([
-            {
-                "id": "s1",
-                "title": "",
-                "app_type": "web",
-                "completed": False,
-                "json_schema": {"type": "web-application"},
-                "user_id": "u1",
-            }
-        ]),
+@pytest.fixture
+def engine(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
     )
+    SQLModel.metadata.create_all(engine)
 
-    session = repo.create_session("u1")
+    @contextmanager
+    def get_db():
+        with Session(engine, expire_on_commit=False) as db:
+            yield db
 
-    assert session.id == "s1"
+    monkeypatch.setattr(repo, "get_db", get_db)
+    yield engine
+    engine.dispose()
+
+
+def insert(engine, *records):
+    with Session(engine) as db:
+        for record in records:
+            db.add(record)
+        db.commit()
+        for record in records:
+            db.refresh(record)
+    return records[0] if len(records) == 1 else records
+
+
+def make_session(user_id: str = USER, **fields) -> SessionRecord:
+    return SessionRecord(user_id=uuid.UUID(user_id), **fields)
+
+
+def test_create_session_persists_row_for_user(engine):
+    session = repo.create_session(USER)
+
+    assert session.user_id == USER
+    assert session.title == ""
+    assert session.completed is False
+    with Session(engine) as db:
+        stored = db.get(SessionRecord, uuid.UUID(session.id))
+    assert stored is not None
+    assert str(stored.user_id) == USER
+
+
+def test_get_session_by_id_returns_session_for_owner(engine):
+    record = insert(engine, make_session(title="Atlas", app_type="web", json_schema={"type": "web-application"}))
+
+    session = repo.get_session_by_id(str(record.id), USER)
+
+    assert session.id == str(record.id)
+    assert session.title == "Atlas"
     assert session.app_type == AppType.WEB
-    assert supabase.tables == [Table.SESSIONS]
-    assert ("insert", {Session.USER_ID: "u1"}) in query.operations
+    assert session.json_schema == {"type": "web-application"}
+    assert session.created_at is not None
+    assert session.updated_at is not None
 
 
-def test_create_session_returns_fallback_for_empty_insert_response(monkeypatch):
-    install_fake_supabase(monkeypatch, Response([]))
+def test_get_session_by_id_hides_sessions_owned_by_other_users(engine):
+    record = insert(engine, make_session(user_id=OTHER_USER))
 
-    assert repo.create_session("u1").id == "0"
+    assert repo.get_session_by_id(str(record.id), USER) is None
 
 
-def test_get_session_by_id_filters_by_user_when_user_id_is_supplied(monkeypatch):
-    _, query = install_fake_supabase(
-        monkeypatch,
-        Response([
-            {
-                "id": "s1",
-                "title": "Title",
-                "app_type": None,
-                "completed": False,
-                "json_schema": None,
-            }
-        ]),
+@pytest.mark.parametrize("bad_id", ["not-a-uuid", "", "0"])
+def test_get_session_by_id_returns_none_for_malformed_id(engine, bad_id):
+    assert repo.get_session_by_id(bad_id, USER) is None
+
+
+def test_list_sessions_returns_only_users_sessions_newest_first(engine):
+    older = make_session(title="older", updated_at=BASE_TIME)
+    newer = make_session(title="newer", updated_at=BASE_TIME + timedelta(hours=1))
+    foreign = make_session(user_id=OTHER_USER, title="foreign")
+    insert(engine, older, newer, foreign)
+
+    sessions = repo.list_sessions(USER)
+
+    assert [s.title for s in sessions] == ["newer", "older"]
+
+
+def test_list_sessions_returns_empty_for_malformed_user_id(engine):
+    assert repo.list_sessions("not-a-uuid") == []
+
+
+def test_get_messages_by_session_id_orders_by_created_at(engine):
+    session = insert(engine, make_session())
+    insert(
+        engine,
+        MessageRecord(session_id=session.id, role="assistant", content="hi", created_at=BASE_TIME + timedelta(seconds=1)),
+        MessageRecord(session_id=session.id, role="user", content="hello", created_at=BASE_TIME),
     )
 
-    session = repo.get_session_by_id("s1", "u1")
-
-    assert session.id == "s1"
-    assert ("eq", Session.ID, "s1") in query.operations
-    assert ("eq", Session.USER_ID, "u1") in query.operations
-
-
-def test_get_session_by_id_does_not_filter_by_user_when_omitted(monkeypatch):
-    _, query = install_fake_supabase(
-        monkeypatch,
-        Response([
-            {
-                "id": "s1",
-                "title": "Title",
-                "app_type": None,
-                "completed": False,
-                "json_schema": None,
-            }
-        ]),
-    )
-
-    repo.get_session_by_id("s1")
-
-    assert ("eq", Session.ID, "s1") in query.operations
-    assert all(op[:2] != ("eq", Session.USER_ID) for op in query.operations)
-
-
-def test_list_sessions_orders_by_updated_at_desc(monkeypatch):
-    _, query = install_fake_supabase(
-        monkeypatch,
-        Response([
-            {"id": "s2", "title": "Two", "app_type": "api", "completed": True, "json_schema": {}},
-            {"id": "s1", "title": "One", "app_type": None, "completed": False, "json_schema": None},
-        ]),
-    )
-
-    sessions = repo.list_sessions("u1")
-
-    assert [s.id for s in sessions] == ["s2", "s1"]
-    assert ("eq", Session.USER_ID, "u1") in query.operations
-    assert ("order", Session.UPDATED_AT, True) in query.operations
-
-
-def test_list_sessions_returns_empty_list_when_data_is_none(monkeypatch):
-    install_fake_supabase(monkeypatch, Response(None))
-
-    assert repo.list_sessions("u1") == []
-
-
-def test_get_messages_by_session_id_returns_message_models(monkeypatch):
-    _, query = install_fake_supabase(
-        monkeypatch,
-        Response([
-            {"session_id": "s1", "role": "user", "content": "hello"},
-            {"session_id": "s1", "role": "assistant", "content": "hi"},
-        ]),
-    )
-
-    messages = repo.get_messages_by_session_id("s1")
+    messages = repo.get_messages_by_session_id(str(session.id))
 
     assert [(m.role, m.content) for m in messages] == [("user", "hello"), ("assistant", "hi")]
-    assert ("eq", Message.SESSION_ID, "s1") in query.operations
-    assert ("order", Message.CREATED_AT, False) in query.operations
+    assert all(m.session_id == str(session.id) for m in messages)
 
 
-def test_get_messages_by_session_id_returns_fallback_when_data_is_none(monkeypatch):
-    install_fake_supabase(monkeypatch, Response(None))
-
-    assert repo.get_messages_by_session_id("s1")[0].session_id == "0"
+def test_get_messages_by_session_id_returns_empty_for_malformed_id(engine):
+    assert repo.get_messages_by_session_id("not-a-uuid") == []
 
 
-def test_add_message_returns_db_row_when_insert_response_has_data(monkeypatch):
-    _, query = install_fake_supabase(
-        monkeypatch,
-        Response([{"session_id": "s1", "role": "user", "content": "hello"}]),
-    )
+def test_add_message_persists_and_returns_message(engine):
+    session = insert(engine, make_session())
 
-    message = repo.add_message("s1", ContextMessage(role="user", content="hello"))
+    message = repo.add_message(str(session.id), ContextMessage(role="user", content="hello"))
 
-    assert message.session_id == "s1"
-    assert message.role == "user"
-    insert_payload = next(op[1] for op in query.operations if op[0] == "insert")
-    assert insert_payload == {"session_id": "s1", "role": "user", "content": "hello"}
+    assert (message.session_id, message.role, message.content) == (str(session.id), "user", "hello")
+    with Session(engine) as db:
+        stored = db.exec(select(MessageRecord)).all()
+    assert [(m.role, m.content) for m in stored] == [("user", "hello")]
 
 
-def test_add_message_returns_payload_fallback_when_response_is_empty(monkeypatch):
-    install_fake_supabase(monkeypatch, Response([]))
+def test_delete_session_removes_owned_session(engine):
+    session = insert(engine, make_session())
 
-    message = repo.add_message("s1", ContextMessage(role="assistant", content="fallback"))
+    repo.delete_session(str(session.id), USER)
 
-    assert message.session_id == "s1"
-    assert message.role == "assistant"
-    assert message.content == "fallback"
-
-
-def test_delete_session_filters_by_session_and_user(monkeypatch):
-    _, query = install_fake_supabase(monkeypatch, Response([]))
-
-    repo.delete_session("s1", "u1")
-
-    assert ("delete",) in query.operations
-    assert ("eq", Session.ID, "s1") in query.operations
-    assert ("eq", Session.USER_ID, "u1") in query.operations
+    with Session(engine) as db:
+        assert db.get(SessionRecord, session.id) is None
 
 
-def test_update_session_persists_title_type_completed_and_schema(monkeypatch):
-    _, query = install_fake_supabase(monkeypatch, Response([]))
+def test_delete_session_ignores_sessions_owned_by_other_users(engine):
+    session = insert(engine, make_session(user_id=OTHER_USER))
+
+    repo.delete_session(str(session.id), USER)
+
+    with Session(engine) as db:
+        assert db.get(SessionRecord, session.id) is not None
+
+
+def test_update_session_persists_state_including_generated_specialist(engine):
+    session = insert(engine, make_session(updated_at=BASE_TIME))
     state = SessionState(
         app_type=AppType.API,
         schema={"context": {"api_name": "Billing"}},
         completed=True,
+        domain_rules="custom rules",
+        hints_map={"context.api_name": "name"},
     )
 
-    repo.update_session("s1", state)
+    repo.update_session(str(session.id), state)
 
-    payload = next(op[1] for op in query.operations if op[0] == "update")
-    assert payload == {
-        "title": "Api: Billing",
-        "app_type": AppType.API,
-        "completed": True,
-        "json_schema": {"context": {"api_name": "Billing"}},
-    }
-    assert ("eq", Session.ID, "s1") in query.operations
+    with Session(engine) as db:
+        stored = db.get(SessionRecord, session.id)
+    assert stored is not None
+    assert stored.title == "Api: Billing"
+    assert stored.app_type == "api"
+    assert stored.completed is True
+    assert stored.json_schema == {"context": {"api_name": "Billing"}}
+    assert stored.domain_rules == "custom rules"
+    assert stored.hints_map == {"context.api_name": "name"}
+    assert stored.updated_at.replace(tzinfo=timezone.utc) > BASE_TIME
 
 
 @pytest.mark.parametrize(
@@ -261,76 +190,81 @@ def test_make_title_from_state(state, expected):
     assert repo.make_title_from_state(state) == expected
 
 
-def test_db_to_session_state_returns_fallback_when_session_is_missing(monkeypatch):
-    monkeypatch.setattr(repo, "get_session_by_id", lambda session_id, user_id: repo.get_session_model_fallback())
-
-    state = repo.db_to_session_state("u1", "missing")
+def test_db_to_session_state_returns_fallback_when_session_is_missing(engine):
+    state = repo.db_to_session_state(USER, str(uuid.uuid4()))
 
     assert state.active_agent_name == "fallback"
     assert state.app_type == AppType.UNKNOWN
 
 
-def test_db_to_session_state_returns_fallback_when_messages_failed_to_load(monkeypatch):
-    monkeypatch.setattr(
-        repo,
-        "get_session_by_id",
-        lambda session_id, user_id: repo.SessionModel(
-            id="s1",
-            title="",
-            app_type=AppType.WEB,
-            completed=False,
-            json_schema={},
-        ),
-    )
-    monkeypatch.setattr(repo, "get_messages_by_session_id", lambda session_id: [repo.MessageModel(session_id="0", role="", content="")])
+def test_db_to_session_state_returns_fallback_for_other_users_session(engine):
+    session = insert(engine, make_session(user_id=OTHER_USER, app_type="web"))
 
-    assert repo.db_to_session_state("u1", "s1").active_agent_name == "fallback"
+    assert repo.db_to_session_state(USER, str(session.id)).active_agent_name == "fallback"
 
 
-def test_db_to_session_state_maps_session_and_messages(monkeypatch):
-    monkeypatch.setattr(
-        repo,
-        "get_session_by_id",
-        lambda session_id, user_id: repo.SessionModel(
-            id="s1",
-            title="",
-            app_type=AppType.WEB,
+def test_db_to_session_state_maps_session_and_messages(engine):
+    session = insert(
+        engine,
+        make_session(
+            app_type="other",
             completed=True,
-            json_schema={"type": "web-application"},
+            json_schema={"type": "cli-tool"},
+            domain_rules="cli rules",
+            hints_map={"context.name": "tool name"},
         ),
     )
-    monkeypatch.setattr(
-        repo,
-        "get_messages_by_session_id",
-        lambda session_id: [
-            repo.MessageModel(session_id="s1", role="user", content="hello"),
-            repo.MessageModel(session_id="s1", role="assistant", content="hi"),
-        ],
+    insert(
+        engine,
+        MessageRecord(session_id=session.id, role="user", content="hello", created_at=BASE_TIME),
+        MessageRecord(session_id=session.id, role="assistant", content="hi", created_at=BASE_TIME + timedelta(seconds=1)),
     )
 
-    state = repo.db_to_session_state("u1", "s1")
+    state = repo.db_to_session_state(USER, str(session.id))
 
-    assert state.app_type == AppType.WEB
-    assert state.active_agent_name == AppType.WEB
+    assert state.app_type == AppType.OTHER
+    assert state.active_agent_name == AppType.OTHER
     assert state.completed is True
-    assert state.schema == {"type": "web-application"}
+    assert state.schema == {"type": "cli-tool"}
+    assert state.domain_rules == "cli rules"
+    assert state.hints_map == {"context.name": "tool name"}
     assert [m.content for m in state.history] == ["hello", "hi"]
+
+
+def test_db_to_session_state_defaults_new_session_to_unknown(engine):
+    session = insert(engine, make_session())
+
+    state = repo.db_to_session_state(USER, str(session.id))
+
+    assert state.app_type == AppType.UNKNOWN
+    assert state.schema == {}
+    assert state.domain_rules == ""
+    assert state.hints_map == {}
+
+
+VALID_ID = str(uuid.uuid4())
 
 
 @pytest.mark.parametrize(
     "operation",
     [
-        lambda: repo.create_session("u1"),
-        lambda: repo.get_session_by_id("s1"),
-        lambda: repo.list_sessions("u1"),
-        lambda: repo.get_messages_by_session_id("s1"),
-        lambda: repo.add_message("s1", ContextMessage("user", "hello")),
-        lambda: repo.delete_session("s1", "u1"),
-        lambda: repo.update_session("s1", SessionState()),
+        lambda: repo.create_session(USER),
+        lambda: repo.get_session_by_id(VALID_ID, USER),
+        lambda: repo.list_sessions(USER),
+        lambda: repo.get_messages_by_session_id(VALID_ID),
+        lambda: repo.add_message(VALID_ID, ContextMessage("user", "hello")),
+        lambda: repo.delete_session(VALID_ID, USER),
+        lambda: repo.update_session(VALID_ID, SessionState()),
+        lambda: repo.db_to_session_state(USER, VALID_ID),
     ],
 )
-def test_repository_operations_translate_http_errors_to_database_error(monkeypatch, operation):
-    install_fake_supabase(monkeypatch, HTTPError("network"))
+def test_repository_operations_translate_sqlalchemy_errors_to_database_error(monkeypatch, operation):
+    @contextmanager
+    def broken_db():
+        raise OperationalError("SELECT 1", {}, Exception("connection refused"))
+        yield
+
+    monkeypatch.setattr(repo, "get_db", broken_db)
 
     with pytest.raises(DatabaseError):
         operation()

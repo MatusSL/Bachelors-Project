@@ -297,9 +297,67 @@ def test_handle_message_builds_dynamic_specialist_for_other_app_type(monkeypatch
     assert len(harness.specialist_generator.calls[0]["schemas"]) == 4
     assert state.schema == {"type": "custom-agent", "context": {"name": ""}}
     assert state.active_agent_name == "custom-agent"
-    specialist = harness.orchestrator.registry.get(AppType.OTHER)
-    assert specialist.get_domain_rules() == "custom domain rules"
-    assert specialist.get_hints_map() == {"context.name": "custom name"}
+    assert state.domain_rules == "custom domain rules"
+    assert state.hints_map == {"context.name": "custom name"}
+    assert harness.conversation.calls[0]["domain_rules"] == "custom domain rules"
+    assert harness.conversation.calls[0]["missing_questions"] == [
+        {"field": "context.name", "question_hint": "custom name"}
+    ]
+    shared = harness.orchestrator.registry.get(AppType.OTHER)
+    assert shared.get_domain_rules() == ""
+    assert shared.get_hints_map() == {}
+
+
+def test_handle_message_marks_generated_specialist_as_other_when_router_is_unsure(monkeypatch, schema_dir):
+    state = SessionState(
+        app_type=AppType.UNKNOWN,
+        schema={},
+        history=[ContextMessage("user", "something unusual")],
+    )
+    install_repository_fakes(monkeypatch, state)
+    harness = build_harness(schema_dir, app_type=AppType.UNKNOWN)
+
+    harness.orchestrator.handle_message("u1", "s1", "something unusual")
+
+    assert len(harness.specialist_generator.calls) == 1
+    assert state.app_type == AppType.OTHER
+
+
+def test_handle_message_uses_static_specialist_for_built_in_app_type(monkeypatch, schema_dir):
+    state = SessionState(
+        app_type=AppType.UNKNOWN,
+        schema={},
+        history=[ContextMessage("user", "Build a public CRM")],
+        domain_rules="stale rules",
+        hints_map={"context.name": "stale hint"},
+    )
+    install_repository_fakes(monkeypatch, state)
+    harness = build_harness(schema_dir, app_type=AppType.WEB)
+
+    harness.orchestrator.handle_message("u1", "s1", "Build a public CRM")
+
+    assert harness.conversation.calls[0]["domain_rules"] != "stale rules"
+    assert harness.conversation.calls[0]["missing_questions"][0]["question_hint"] == "name of the web application"
+
+
+def test_handle_message_uses_persisted_specialist_on_later_turns(monkeypatch, schema_dir):
+    state = SessionState(
+        app_type=AppType.OTHER,
+        schema={"type": "custom-agent", "context": {"name": ""}},
+        history=[ContextMessage("user", "it is a CLI")],
+        domain_rules="persisted rules",
+        hints_map={"context.name": "persisted hint"},
+    )
+    install_repository_fakes(monkeypatch, state)
+    harness = build_harness(schema_dir, app_type=AppType.OTHER)
+
+    harness.orchestrator.handle_message("u1", "s1", "it is a CLI")
+
+    assert harness.specialist_generator.calls == []
+    assert harness.conversation.calls[0]["domain_rules"] == "persisted rules"
+    assert harness.conversation.calls[0]["missing_questions"] == [
+        {"field": "context.name", "question_hint": "persisted hint"}
+    ]
 
 
 def test_handle_message_wraps_database_error_while_loading_state(monkeypatch, schema_dir):

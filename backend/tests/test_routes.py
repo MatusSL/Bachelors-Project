@@ -40,16 +40,6 @@ def test_create_session_endpoint_returns_created_session(monkeypatch):
     assert response.session.id == "new"
 
 
-def test_create_session_endpoint_raises_503_for_fallback_session(monkeypatch):
-    monkeypatch.setattr(sessions, "create_session", lambda user_id: session_model(id="0"))
-
-    with pytest.raises(HTTPException) as exc:
-        sessions.create_session_endpoint(user_id="u1")
-
-    assert exc.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
-    assert exc.value.detail == "Failed to create session."
-
-
 def test_create_session_endpoint_translates_database_error(monkeypatch):
     monkeypatch.setattr(sessions, "create_session", lambda user_id: (_ for _ in ()).throw(DatabaseError()))
 
@@ -76,17 +66,39 @@ def test_sessions_endpoint_translates_database_error(monkeypatch):
     assert exc.value.detail == "Database unavailable."
 
 
-def test_session_by_id_endpoint_returns_messages(monkeypatch):
+def test_session_by_id_endpoint_returns_messages_for_owner(monkeypatch):
+    calls = []
+
+    def get_session_by_id(session_id, user_id):
+        calls.append((session_id, user_id))
+        return session_model(id=session_id)
+
+    monkeypatch.setattr(sessions, "get_session_by_id", get_session_by_id)
     monkeypatch.setattr(sessions, "get_messages_by_session_id", lambda session_id: [message_model()])
 
-    assert sessions.session_by_id_endpoint("s1")[0].content == "hello"
+    assert sessions.session_by_id_endpoint("s1", user_id="u1")[0].content == "hello"
+    assert calls == [("s1", "u1")]
 
 
-def test_session_by_id_endpoint_treats_fallback_message_as_database_unavailable(monkeypatch):
-    monkeypatch.setattr(sessions, "get_messages_by_session_id", lambda session_id: [message_model(session_id="0", role="", content="")])
+def test_session_by_id_endpoint_returns_404_for_session_not_owned_by_user(monkeypatch):
+    monkeypatch.setattr(sessions, "get_session_by_id", lambda session_id, user_id: None)
+    monkeypatch.setattr(
+        sessions,
+        "get_messages_by_session_id",
+        lambda session_id: pytest.fail("messages must not be loaded for a foreign session"),
+    )
 
     with pytest.raises(HTTPException) as exc:
-        sessions.session_by_id_endpoint("s1")
+        sessions.session_by_id_endpoint("s1", user_id="intruder")
+
+    assert exc.value.status_code == status.HTTP_404_NOT_FOUND
+
+
+def test_session_by_id_endpoint_translates_database_error(monkeypatch):
+    monkeypatch.setattr(sessions, "get_session_by_id", lambda session_id, user_id: (_ for _ in ()).throw(DatabaseError()))
+
+    with pytest.raises(HTTPException) as exc:
+        sessions.session_by_id_endpoint("s1", user_id="u1")
 
     assert exc.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
 
@@ -110,7 +122,7 @@ def test_delete_session_endpoint_translates_database_error(monkeypatch):
 
 
 def test_export_session_endpoint_rejects_missing_session(monkeypatch):
-    monkeypatch.setattr(sessions, "get_session_by_id", lambda session_id, user_id: session_model(id="0"))
+    monkeypatch.setattr(sessions, "get_session_by_id", lambda session_id, user_id: None)
 
     with pytest.raises(HTTPException) as exc:
         sessions.export_session_endpoint("s1", user_id="u1")
@@ -164,13 +176,22 @@ def test_export_session_endpoint_streams_latest_assistant_checklist(monkeypatch)
 
 
 def test_chat_endpoint_rejects_missing_session(monkeypatch):
-    monkeypatch.setattr(chat, "get_session_by_id", lambda session_id, user_id: session_model(id="0"))
+    monkeypatch.setattr(chat, "get_session_by_id", lambda session_id, user_id: None)
 
     with pytest.raises(HTTPException) as exc:
         chat.chat_endpoint(chat.ChatRequest(session_id="missing", message="hello"), user_id="u1")
 
     assert exc.value.status_code == status.HTTP_404_NOT_FOUND
     assert exc.value.detail == "Session not found."
+
+
+def test_chat_endpoint_translates_session_lookup_database_error(monkeypatch):
+    monkeypatch.setattr(chat, "get_session_by_id", lambda session_id, user_id: (_ for _ in ()).throw(DatabaseError()))
+
+    with pytest.raises(HTTPException) as exc:
+        chat.chat_endpoint(chat.ChatRequest(session_id="s1", message="hello"), user_id="u1")
+
+    assert exc.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
 
 
 def test_chat_endpoint_saves_user_message_runs_orchestrator_and_returns_response(monkeypatch):

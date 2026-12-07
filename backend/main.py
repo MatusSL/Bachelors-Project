@@ -1,11 +1,14 @@
 import logging
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from backend.core.auth import get_supabase_url
+from backend.database.connection import get_engine
 from backend.routes import chat, sessions
 
 
@@ -21,7 +24,14 @@ for noise in ("httpx", "httpcore", "hpack", "openai", "asyncio"):
 logger = logging.getLogger(__name__)
 
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    get_supabase_url()
+    get_engine()
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

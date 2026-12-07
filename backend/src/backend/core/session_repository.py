@@ -1,34 +1,27 @@
 import logging
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import List
 
-from httpx import HTTPError
-from postgrest import APIError, APIResponse
+from sqlalchemy.exc import SQLAlchemyError
+from sqlmodel import Session as DBSession
+from sqlmodel import col, delete, select, update
 
 from backend.core.session_state import SessionState
+from backend.database.connection import get_db
 from backend.schemas.constants import AppType, ContextMessage
 from backend.schemas.db import (
-    Message,
     MessageModel,
-    Session,
+    MessageRecord,
     SessionModel,
-    Table
+    SessionRecord,
+    utc_now,
 )
 from backend.schemas.exceptions import DatabaseError
 
-from backend.database.supabase_setup import get_supabase
-
 
 logger = logging.getLogger(__name__)
-
-
-def get_session_model_fallback() -> SessionModel:
-    return SessionModel(
-        id="0",
-        title="",
-        app_type=None,
-        completed=False,
-        json_schema=None
-    )
 
 
 def get_session_state_fallback() -> SessionState:
@@ -41,260 +34,174 @@ def get_session_state_fallback() -> SessionState:
     )
 
 
-def is_valid_response(response: APIResponse) -> bool:
-    if getattr(response, "data", None) is None:
-        return False
-    
-    if len(response.data) == 0:
-        return False
-    
-    return True
+@contextmanager
+def db_operation(action: str) -> Iterator[DBSession]:
+    try:
+        with get_db() as db:
+            yield db
+    except SQLAlchemyError as e:
+        logger.error("Database error while %s.", action, exc_info=e)
+        raise DatabaseError() from e
+
+
+def parse_uuid(value: str) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value))
+    except ValueError:
+        return None
+
+
+def find_session(db: DBSession, session_id: str, user_id: str) -> SessionRecord | None:
+    session_uuid = parse_uuid(session_id)
+    user_uuid = parse_uuid(user_id)
+    if session_uuid is None or user_uuid is None:
+        return None
+
+    statement = select(SessionRecord).where(
+        SessionRecord.id == session_uuid,
+        SessionRecord.user_id == user_uuid,
+    )
+    return db.exec(statement).first()
+
+
+def load_messages(db: DBSession, session_id: uuid.UUID) -> List[MessageRecord]:
+    statement = (
+        select(MessageRecord)
+        .where(MessageRecord.session_id == session_id)
+        .order_by(col(MessageRecord.created_at))
+    )
+    return list(db.exec(statement).all())
+
+
+def to_session_model(record: SessionRecord) -> SessionModel:
+    return SessionModel(
+        id=str(record.id),
+        title=record.title,
+        app_type=AppType(record.app_type) if record.app_type else None,
+        completed=record.completed,
+        json_schema=record.json_schema,
+        user_id=str(record.user_id),
+        created_at=record.created_at,
+        updated_at=record.updated_at,
+    )
+
+
+def to_message_model(record: MessageRecord) -> MessageModel:
+    return MessageModel(
+        session_id=str(record.session_id),
+        role=record.role,
+        content=record.content,
+        created_at=record.created_at,
+    )
 
 
 def create_session(user_id: str) -> SessionModel:
-    try:
-        response = (
-            get_supabase()
-                .table(Table.SESSIONS)
-                .insert({Session.USER_ID: user_id})
-                .execute()
-        )
-
-        if not is_valid_response(response):
-            logger.error(
-                "Response was empty while creating a session, no session_id found."
-            )
-            return get_session_model_fallback()
-
-        return SessionModel.model_validate(response.data[0])
-
-    except HTTPError as e:
-        logger.error("Failed to connect to DB.", exc_info=e)
-        raise DatabaseError() from e
+    with db_operation("creating a session") as db:
+        record = SessionRecord(user_id=uuid.UUID(user_id))
+        db.add(record)
+        db.commit()
+        return to_session_model(record)
 
 
-    except APIError as e:
-        logger.error("Failed to make new session", exc_info=e)
-        raise DatabaseError() from e
-
-
-
-def get_session_by_id(id: str, user_id: str | None = None) -> SessionModel:
-    try:
-        query = (
-            get_supabase()
-                .table(Table.SESSIONS)
-                .select("*")
-                .eq(Session.ID, id)
-        )
-        if user_id is not None:
-            query = query.eq(Session.USER_ID, user_id)
-
-        response = query.execute()
-
-        if not is_valid_response(response):
-            logger.error(
-                "Response was empty while getting session by id."
-            )
-            return get_session_model_fallback()
-        
-        return SessionModel.model_validate(response.data[0])
-    
-    except HTTPError as e:
-        logger.error(
-            f"Failed to connect to DB when fetching session.{id=}.",
-            exc_info=e
-        )
-        raise DatabaseError() from e
-
-    except APIError as e:
-        logger.error(
-            f"Failed to query DB when fetching session.{id=}",
-            exc_info=e
-        )
-        raise DatabaseError() from e
+def get_session_by_id(id: str, user_id: str) -> SessionModel | None:
+    with db_operation(f"fetching session {id}") as db:
+        record = find_session(db, id, user_id)
+        return to_session_model(record) if record else None
 
 
 def list_sessions(user_id: str) -> List[SessionModel]:
-    try:
-        response = (
-            get_supabase()
-                .table(Table.SESSIONS)
-                .select("*")
-                .eq(Session.USER_ID, user_id)
-                .order(Session.UPDATED_AT, desc=True)
-                .execute()
-        )
-        if getattr(response, "data", None) is None:
-            logger.error(
-                f"Failed to get a valid response while fetching all sessons.\n{response=}"
-            )
-            return []
+    user_uuid = parse_uuid(user_id)
+    if user_uuid is None:
+        return []
 
-        return [SessionModel.model_validate(s) for s in response.data]
-
-    except HTTPError as e:
-        logger.error(
-            "Failed to connect to the DB while getting all sessions.",
-            exc_info=e
+    with db_operation("listing sessions") as db:
+        statement = (
+            select(SessionRecord)
+            .where(SessionRecord.user_id == user_uuid)
+            .order_by(col(SessionRecord.updated_at).desc())
         )
-        raise DatabaseError() from e
+        return [to_session_model(r) for r in db.exec(statement).all()]
 
-    except APIError as e:
-        logger.error(
-            "Failed to query the DB getting all sessions.",
-            exc_info=e
-        )
-        raise DatabaseError() from e
 
 def get_messages_by_session_id(session_id: str) -> List[MessageModel]:
-    try:
-        response = (
-            get_supabase()
-                .table(Table.MESSAGES)
-                .select("*")
-                .eq(Message.SESSION_ID, session_id)
-                .order(Message.CREATED_AT)
-                .execute()
-        )
+    session_uuid = parse_uuid(session_id)
+    if session_uuid is None:
+        return []
 
-        if getattr(response, "data", None) is None:
-            return [MessageModel(session_id="0", role="", content="")]
-
-        return [MessageModel.model_validate(m) for m in response.data]
-    
-    except HTTPError as e:
-        logger.error(
-            f"Failed to connect to DB while getting messages by {session_id=}",
-            exc_info=e
-        )
-        raise DatabaseError() from e
-
-    except APIError as e:
-        logger.error(
-            f"Failed to query the DB while getting messages be {session_id=}",
-            exc_info=e
-        )
-        raise DatabaseError() from e
+    with db_operation(f"fetching messages for session {session_id}") as db:
+        return [to_message_model(r) for r in load_messages(db, session_uuid)]
 
 
 def add_message(session_id: str, message: ContextMessage) -> MessageModel:
-    payload = MessageModel(
-        session_id=session_id,
-        role=message.role,
-        content=message.content
-    )
-    
-    try:
-        response = (
-            get_supabase()
-                .table(Table.MESSAGES)
-                .insert(payload.model_dump(exclude={"created_at"}))
-                .execute()
+    with db_operation(f"adding a {message.role} message to session {session_id}") as db:
+        record = MessageRecord(
+            session_id=uuid.UUID(session_id),
+            role=message.role,
+            content=message.content,
         )
-        
-        if not is_valid_response(response):
-            return payload
-
-        return MessageModel.model_validate(response.data[0])
-    
-    except HTTPError as e:
-        logger.error(
-            f"""
-            Failed to connect to DB while adding
-            message:\n{message.role}: {message.content}""",
-            exc_info=e
-        )
-        raise DatabaseError() from e
-    
-    except APIError as e:
-        logger.error(
-            f"""
-            Failed to query the DB while adding
-            message:\n{message.role}: {message.content}""",
-            exc_info=e
-        )
-        raise DatabaseError() from e
+        db.add(record)
+        db.commit()
+        return to_message_model(record)
 
 
 def delete_session(session_id: str, user_id: str) -> None:
-    try:
-        (
-        get_supabase()
-            .table(Table.SESSIONS)
-            .delete()
-            .eq(Session.ID, session_id)
-            .eq(Session.USER_ID, user_id)
-            .execute()
-        )
-    except HTTPError as e:
-        logger.error(
-            f"Failed to connect to DB while deleting session={session_id}",
-            exc_info=e
-        )
-        raise DatabaseError() from e
+    session_uuid = parse_uuid(session_id)
+    user_uuid = parse_uuid(user_id)
+    if session_uuid is None or user_uuid is None:
+        return
 
-    except APIError as e:
-        logger.error(
-            f"Failed to query the DB while deleting session={session_id}",
-            exc_info=e
+    with db_operation(f"deleting session {session_id}") as db:
+        db.exec(
+            delete(SessionRecord).where(
+                col(SessionRecord.id) == session_uuid,
+                col(SessionRecord.user_id) == user_uuid,
+            )
         )
-        raise DatabaseError() from e
+        db.commit()
 
 
 def update_session(id: str, state: SessionState) -> None:
-    try:
-        title = make_title_from_state(state)
-        payload = SessionModel(
-            id=id,
-            title=title,
-            app_type=state.app_type,
-            completed=state.completed,
-            json_schema=state.schema
-        )
-        (
-        get_supabase()
-            .table(Table.SESSIONS)
-            .update(payload.model_dump(exclude={"id", "user_id"}))
-            .eq(Session.ID, id)
-            .execute()
-        )
+    session_uuid = parse_uuid(id)
+    if session_uuid is None:
+        return
 
-    except HTTPError as e:
-        logger.error(
-            f"Failed to connect to DB while updating session.{id=}",
-            exc_info=e
+    with db_operation(f"updating session {id}") as db:
+        db.exec(
+            update(SessionRecord)
+            .where(col(SessionRecord.id) == session_uuid)
+            .values(
+                title=make_title_from_state(state),
+                app_type=state.app_type.value,
+                completed=state.completed,
+                json_schema=state.schema,
+                domain_rules=state.domain_rules or None,
+                hints_map=state.hints_map or None,
+                updated_at=utc_now(),
+            )
         )
-        raise DatabaseError() from e
-    
-    except APIError as e:
-        logger.error(
-            f"Failed to query the DB while updating session.{id=}",
-            exc_info=e
-        )
-        raise DatabaseError() from e
+        db.commit()
 
 
 def db_to_session_state(user_id: str, id: str) -> SessionState:
-    session = get_session_by_id(id, user_id)
-    if session.id == "0":
-        return get_session_state_fallback()
-    
-    messages = get_messages_by_session_id(id)
-    if len(messages) == 1 and messages[0].session_id == "0":
-        return get_session_state_fallback()
+    with db_operation(f"loading state for session {id}") as db:
+        record = find_session(db, id, user_id)
+        if record is None:
+            return get_session_state_fallback()
 
-    app_type = session.app_type or AppType.UNKNOWN
-    schema = session.json_schema or {}
-    history = [ContextMessage(role=m.role, content=m.content) for m in messages]
+        messages = load_messages(db, record.id)
+
+    app_type = AppType(record.app_type) if record.app_type else AppType.UNKNOWN
 
     return SessionState(
         app_type=app_type,
-        schema=schema,
-        history=history,
+        schema=record.json_schema or {},
+        history=[ContextMessage(role=m.role, content=m.content) for m in messages],
         active_agent_name=app_type,
-        completed=session.completed
+        completed=record.completed,
+        domain_rules=record.domain_rules or "",
+        hints_map=record.hints_map or {},
     )
+
 
 def make_title_from_state(state: SessionState) -> str:
     app_type = state.app_type
@@ -302,11 +209,11 @@ def make_title_from_state(state: SessionState) -> str:
         type = ""
     else:
         type = app_type.capitalize()
-    
+
     context = state.schema.get("context", {})
     if context == {}:
         return type
-    
+
     type += ": "
     if app_type == AppType.API:
         suffix = "api_name"

@@ -27,12 +27,6 @@ router = APIRouter()
 def create_session_endpoint(user_id: str = Depends(get_current_user_id)) -> CreateSessionResponse:
     try:
         session = create_session(user_id)
-        if session.id == "0":
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Failed to create session."
-            )
-
         return CreateSessionResponse(session=session)
 
     except DatabaseError:
@@ -55,17 +49,17 @@ def sessions_endpoint(user_id: str = Depends(get_current_user_id)) -> List[Sessi
 
 
 @router.get("/sessions/{id}", response_model=List[MessageModel])
-def session_by_id_endpoint(id: str) -> List[MessageModel]:
+def session_by_id_endpoint(id: str, user_id: str = Depends(get_current_user_id)) -> List[MessageModel]:
     try:
-        messages = get_messages_by_session_id(id)
-        if len(messages) == 1 and messages[0].session_id == "0":
+        session = get_session_by_id(id, user_id)
+        if session is None:
             raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Database unavailable."
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Session not found."
             )
 
-        return messages
-    
+        return get_messages_by_session_id(id)
+
     except DatabaseError:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -95,7 +89,7 @@ def export_session_endpoint(id: str, user_id: str = Depends(get_current_user_id)
             detail="Database unavailable."
         )
 
-    if session.id == "0":
+    if session is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found."

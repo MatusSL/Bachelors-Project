@@ -1,12 +1,24 @@
 from __future__ import annotations
 
+import httpx
 import pytest
-from httpx import HTTPError
 from langchain.messages import AIMessage, HumanMessage
 from langchain_core.exceptions import LangChainException
+from openai import APIConnectionError, APIStatusError
 
 from backend.agents.runner import Runner
 from backend.schemas.exceptions import AgentExecutionError
+
+
+REQUEST = httpx.Request("POST", "http://localhost:1234/v1/chat/completions")
+
+
+def connection_error() -> APIConnectionError:
+    return APIConnectionError(request=REQUEST)
+
+
+def status_error(code: int) -> APIStatusError:
+    return APIStatusError("error", response=httpx.Response(code, request=REQUEST), body=None)
 
 
 class Agent:
@@ -50,25 +62,34 @@ def test_invoke_agent_passes_human_message_payload_and_returns_content():
     assert agent.calls == 1
 
 
-def test_invoke_agent_retries_http_errors_then_succeeds(monkeypatch):
+def test_invoke_agent_retries_connection_and_server_errors_then_succeeds(monkeypatch):
     sleeps: list[int] = []
     monkeypatch.setattr("backend.agents.runner.time.sleep", sleeps.append)
     runner = Runner()
-    agent = Agent([HTTPError("temporary"), HTTPError("temporary"), {"messages": [AIMessage("ok")]}])
+    agent = Agent([connection_error(), status_error(503), {"messages": [AIMessage("ok")]}])
 
     assert runner.invoke_agent(agent, "hello") == "ok"
     assert agent.calls == 3
     assert sleeps == [1, 2]
 
 
-def test_invoke_agent_raises_after_all_retryable_http_errors(monkeypatch):
+def test_invoke_agent_raises_after_all_retryable_errors(monkeypatch):
     monkeypatch.setattr("backend.agents.runner.time.sleep", lambda _: None)
     runner = Runner()
-    agent = Agent([HTTPError("temporary"), HTTPError("temporary"), HTTPError("temporary")])
+    agent = Agent([connection_error(), connection_error(), connection_error()])
 
     with pytest.raises(AgentExecutionError):
         runner.invoke_agent(agent, "hello")
     assert agent.calls == 3
+
+
+def test_invoke_agent_does_not_retry_client_errors():
+    runner = Runner()
+    agent = Agent([status_error(404)])
+
+    with pytest.raises(AgentExecutionError):
+        runner.invoke_agent(agent, "hello")
+    assert agent.calls == 1
 
 
 def test_invoke_agent_wraps_invalid_response_as_agent_execution_error():

@@ -2,13 +2,13 @@
 
 A bachelor's thesis project. An LLM-powered chatbot that conversationally collects information about a software project and generates a prioritized testing checklist (HIGH / MEDIUM / LOW) exportable to Excel. Supports web, mobile, desktop, and API application types, and dynamically generates specialist rules for novel types.
 
-Developed and tested on a MacBook Pro M4 Pro with 24 GB RAM. Local Ollama models (`qwen2.5:latest`, `gpt-oss:20b`) require comparable hardware.
+Developed and tested on a MacBook Pro M4 Pro with 24 GB RAM. Local LM Studio models (Qwen2.5 7B Instruct, gpt-oss 20B) require comparable hardware.
 
 ---
 
 ## Tech stack
 
-**Backend** — Python 3.12+, FastAPI, LangChain + Ollama, Supabase, `uv`
+**Backend** — Python 3.12+, FastAPI, LangChain + LM Studio (OpenAI-compatible API), SQLModel + PostgreSQL (Supabase), `uv`
 
 **Frontend** — React 19, Vite 8, Tailwind CSS 4, Supabase JS
 
@@ -19,12 +19,14 @@ Developed and tested on a MacBook Pro M4 Pro with 24 GB RAM. Local Ollama models
 - Python 3.12+
 - Node.js 20+
 - [`uv`](https://docs.astral.sh/uv/) package manager
-- [Ollama](https://ollama.com) running locally with the required models pulled:
+- [LM Studio](https://lmstudio.ai) with the required models downloaded and the local server running:
   ```bash
-  ollama pull qwen2.5:latest
-  ollama pull gpt-oss:20b
+  lms get qwen2.5-7b-instruct
+  lms get openai/gpt-oss-20b
+  lms server start
   ```
-- A [Supabase](https://supabase.com) project (URL + anon/service key)
+  Run `lms ls` to see the model identifiers; if they differ from the defaults, set `LMSTUDIO_QWEN_MODEL` / `LMSTUDIO_GPT_MODEL` in `backend/.env`.
+- A [Supabase](https://supabase.com) project — used for authentication and as the PostgreSQL database
 
 ---
 
@@ -35,13 +37,23 @@ cd backend
 uv sync
 ```
 
+Create the database tables by running [`backend/db/schema.sql`](backend/db/schema.sql) in the Supabase SQL editor.
+
 Create `backend/.env`:
 
 ```env
+# Supabase dashboard → Connect → Session pooler connection string
+DATABASE_URL=postgresql://postgres.<project-ref>:<password>@<region>.pooler.supabase.com:5432/postgres
+# Used to verify login tokens against the project's public signing keys (JWKS)
 SUPABASE_URL=https://<your-project>.supabase.co
-SUPABASE_KEY=<your-service-role-or-anon-key>
 LOG_LEVEL=INFO          # optional, defaults to DEBUG
+# optional LM Studio overrides (defaults shown)
+LMSTUDIO_BASE_URL=http://localhost:1234/v1
+LMSTUDIO_QWEN_MODEL=qwen2.5-7b-instruct
+LMSTUDIO_GPT_MODEL=openai/gpt-oss-20b
 ```
+
+The backend verifies Supabase access tokens locally with the project's asymmetric JWT signing keys (the default for new projects; older projects can migrate under *Project Settings → JWT Keys*).
 
 Start the server (port 8000):
 

@@ -2,8 +2,7 @@ import logging
 import time
 
 from backend.schemas.exceptions import AgentExecutionError
-from httpx import HTTPError
-from ollama import ResponseError as OllamaResponseError
+from openai import APIConnectionError, APIStatusError
 
 from langchain.messages import HumanMessage, AIMessage
 from langchain_core.runnables import Runnable
@@ -37,10 +36,10 @@ class Runner:
                 except ValueError as e:
                     raise AgentExecutionError() from e
 
-            except OllamaResponseError as e:
+            except APIStatusError as e:
                 if e.status_code >= 500:
                     logger.warning(
-                        "Ollama cloud returned %s on attempt %d/%d.",
+                        "LM Studio returned %s on attempt %d/%d.",
                         e.status_code, attempt + 1, _MAX_ATTEMPTS,
                         exc_info=e,
                     )
@@ -48,12 +47,12 @@ class Runner:
                     if attempt < _MAX_ATTEMPTS - 1:
                         time.sleep(_RETRY_DELAYS[attempt])
                     continue
-                logger.error("Ollama returned non-retryable error %s.", e.status_code, exc_info=e)
+                logger.error("LM Studio returned non-retryable error %s.", e.status_code, exc_info=e)
                 raise AgentExecutionError() from e
 
-            except HTTPError as e:
+            except APIConnectionError as e:
                 logger.warning(
-                    "HTTP error on attempt %d/%d.",
+                    "Could not reach LM Studio on attempt %d/%d.",
                     attempt + 1, _MAX_ATTEMPTS,
                     exc_info=e,
                 )

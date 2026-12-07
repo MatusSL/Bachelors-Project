@@ -1,6 +1,5 @@
 from pathlib import Path
 from langchain.agents import create_agent
-from langchain_ollama import ChatOllama
 from langchain.chat_models import BaseChatModel
 
 from backend.agents.checklist_generator import ChecklistGenerator
@@ -13,8 +12,8 @@ from backend.agents.specialist_generator import SpecialistGenerator
 from backend.agents.validation_agent import ValidationService
 from backend.agents.router_agent import RouterService
 from backend.agents.intent_detector import IntentDetector
+from backend.core.llm import gpt_model_id, lmstudio_model, qwen_model_id
 from backend.core.orchestrator import Orchestrator
-from backend.schemas.constants import QWEN2_5_MODEL, GPT_MODEL
 from backend.schemas.services import OrchestratorServices, SpecialistServices
 
 
@@ -59,10 +58,10 @@ def create_hints_generator(runner: Runner, model: BaseChatModel) -> HintsGenerat
     return HintsGenerator(runner=runner, agent=agent)
 
 
-def create_specialist_generator(runner: Runner) -> SpecialistGenerator:    
-    HINTS_GENERATOR_MODEL = ChatOllama(model=QWEN2_5_MODEL, temperature=0)
-    DOMAIN_RULES_GENERATOR_MODEL = ChatOllama(model=QWEN2_5_MODEL, temperature=0)
-    SCHEMA_GENERATOR_MODEL = ChatOllama(model=GPT_MODEL, temperature=0)
+def create_specialist_generator(runner: Runner) -> SpecialistGenerator:
+    HINTS_GENERATOR_MODEL = lmstudio_model(qwen_model_id(), temperature=0)
+    DOMAIN_RULES_GENERATOR_MODEL = lmstudio_model(qwen_model_id(), temperature=0)
+    SCHEMA_GENERATOR_MODEL = lmstudio_model(gpt_model_id(), temperature=0)
     
     schema_generator = create_schema_generator(runner, SCHEMA_GENERATOR_MODEL)
     hints_generator = create_hints_generator(runner, HINTS_GENERATOR_MODEL)
@@ -81,12 +80,12 @@ def create_checklist_generator(runner: Runner, model: BaseChatModel) -> Checklis
 
 
 def build_orchestrator() -> Orchestrator:
-    ROUTER_MODEL = ChatOllama(model=QWEN2_5_MODEL, temperature=0)
-    INTENT_MODEL = ChatOllama(model=QWEN2_5_MODEL, temperature=0)
-    CONVERSATIONAL_MODEL = ChatOllama(model=QWEN2_5_MODEL, temperature=0.3)
+    ROUTER_MODEL = lmstudio_model(qwen_model_id(), temperature=0)
+    INTENT_MODEL = lmstudio_model(gpt_model_id(), temperature=0)
+    CONVERSATIONAL_MODEL = lmstudio_model(qwen_model_id(), temperature=0.3)
 
-    VALIDATION_MODEL = ChatOllama(model=GPT_MODEL, temperature=0)
-    CHECKLIST_GENERATOR_MODEL = ChatOllama(model=GPT_MODEL, temperature=0.3)
+    VALIDATION_MODEL = lmstudio_model(gpt_model_id(), temperature=0)
+    CHECKLIST_GENERATOR_MODEL = lmstudio_model(gpt_model_id(), temperature=0.3)
 
     runner = Runner()
     
