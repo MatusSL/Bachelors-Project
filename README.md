@@ -37,13 +37,17 @@ cd backend
 uv sync
 ```
 
-Create the database tables by running [`backend/db/schema.sql`](backend/db/schema.sql) in the Supabase SQL editor.
+Start Postgres and create the tables:
+
+```bash
+docker compose up -d db
+uv run alembic upgrade head
+```
 
 Create `backend/.env`:
 
 ```env
-# Supabase dashboard → Connect → Session pooler connection string
-DATABASE_URL=postgresql://postgres.<project-ref>:<password>@<region>.pooler.supabase.com:5432/postgres
+DATABASE_URL=postgresql://chatbot:chatbot@localhost:5432/chatbot
 # Used to verify login tokens against the project's public signing keys (JWKS)
 SUPABASE_URL=https://<your-project>.supabase.co
 LOG_LEVEL=INFO          # optional, defaults to INFO

@@ -4,7 +4,7 @@ from typing import Any
 
 from pydantic import BaseModel
 from pydantic import Field as PydanticField
-from sqlalchemy import JSON, DateTime, Text
+from sqlalchemy import JSON, DateTime, Index, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
@@ -20,9 +20,10 @@ def utc_now() -> datetime:
 
 class SessionRecord(SQLModel, table=True):
     __tablename__ = "sessions"  # type: ignore[assignment]
+    __table_args__ = (Index("ix_sessions_user_id_updated_at", "user_id", text("updated_at DESC")),)
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    user_id: uuid.UUID = Field(index=True)
+    user_id: uuid.UUID
     title: str = ""
     app_type: str | None = None
     completed: bool = False
@@ -35,9 +36,10 @@ class SessionRecord(SQLModel, table=True):
 
 class MessageRecord(SQLModel, table=True):
     __tablename__ = "messages"  # type: ignore[assignment]
+    __table_args__ = (Index("ix_messages_session_id_created_at", "session_id", "created_at"),)
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    session_id: uuid.UUID = Field(foreign_key="sessions.id", ondelete="CASCADE", index=True)
+    session_id: uuid.UUID = Field(foreign_key="sessions.id", ondelete="CASCADE")
     role: str
     content: str = Field(sa_type=Text)
     created_at: datetime = Field(default_factory=utc_now, sa_type=DateTime(timezone=True))
