@@ -1,17 +1,18 @@
 from pathlib import Path
 from langchain.agents import create_agent
 from langchain.chat_models import BaseChatModel
+from langchain_core.runnables import Runnable
 
 from backend.agents.checklist_generator import ChecklistGenerator
 from backend.agents.domain_rules_generator import DomainRulesGenerator
-from backend.agents.hints_generator import HintsGenerator
+from backend.agents.hints_generator import GeneratedHints, HintsGenerator
 from backend.agents.runner import Runner
 from backend.agents.conversation_agent import ConversationalAgent
-from backend.agents.schema_generator import SchemaGenerator
+from backend.agents.schema_generator import GENERATED_SCHEMA_FORMAT, SchemaGenerator
 from backend.agents.specialist_generator import SpecialistGenerator
-from backend.agents.validation_agent import ValidationService
-from backend.agents.router_agent import RouterService
-from backend.agents.intent_detector import IntentDetector
+from backend.agents.validation_agent import ExtractedUpdates, ValidationService
+from backend.agents.router_agent import RouterDecision, RouterService
+from backend.agents.intent_detector import ChecklistIntent, IntentDetector
 from backend.config import get_settings
 from backend.core.llm import chat_model
 from backend.core.orchestrator import Orchestrator
@@ -25,23 +26,24 @@ def resolve_schema_dir() -> Path:
     return current / "project-checklist-schemas"
 
 
+def structured(model: BaseChatModel, schema) -> Runnable:
+    return model.with_structured_output(schema, method="json_schema")
+
+
 def create_conversational_agent(runner: Runner, model: BaseChatModel) -> ConversationalAgent:
     return ConversationalAgent(runner=runner, model=model)
 
 
 def create_router_service(runner: Runner, model: BaseChatModel) -> RouterService:
-    agent = create_agent(model=model)
-    return RouterService(runner=runner, router_agent=agent)
+    return RouterService(runner=runner, router_agent=structured(model, RouterDecision))
 
 
 def create_intent_detector(runner: Runner, model: BaseChatModel) -> IntentDetector:
-    agent = create_agent(model=model)
-    return IntentDetector(runner=runner, agent=agent)
+    return IntentDetector(runner=runner, agent=structured(model, ChecklistIntent))
 
 
 def create_validation_service(runner: Runner, model: BaseChatModel) -> ValidationService:
-    agent = create_agent(model=model)
-    return ValidationService(runner=runner, agent=agent)
+    return ValidationService(runner=runner, agent=structured(model, ExtractedUpdates))
 
 
 def create_domain_rules_generator(runner: Runner, model: BaseChatModel) -> DomainRulesGenerator:
@@ -50,13 +52,11 @@ def create_domain_rules_generator(runner: Runner, model: BaseChatModel) -> Domai
 
 
 def create_schema_generator(runner: Runner, model: BaseChatModel) -> SchemaGenerator:
-    agent = create_agent(model=model)
-    return SchemaGenerator(runner=runner, agent=agent)
+    return SchemaGenerator(runner=runner, agent=structured(model, GENERATED_SCHEMA_FORMAT))
 
 
 def create_hints_generator(runner: Runner, model: BaseChatModel) -> HintsGenerator:
-    agent = create_agent(model=model)
-    return HintsGenerator(runner=runner, agent=agent)
+    return HintsGenerator(runner=runner, agent=structured(model, GeneratedHints))
 
 
 def create_specialist_generator(runner: Runner) -> SpecialistGenerator:

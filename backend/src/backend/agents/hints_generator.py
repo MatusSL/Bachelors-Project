@@ -1,6 +1,8 @@
 import json
 import logging
 
+from pydantic import BaseModel
+
 from backend.schemas.exceptions import AgentExecutionError
 from langchain_core.runnables import Runnable
 
@@ -16,13 +18,13 @@ from backend.agents.specialist.web_agent import web_hints_map
 logger = logging.getLogger(__name__)
 
 
-def _strip_markdown_json(text: str) -> str:
-    text = text.strip()
-    if text.startswith("```"):
-        text = text.split("\n", 1)[-1]
-        if text.endswith("```"):
-            text = text[: text.rfind("```")]
-    return text.strip()
+class FieldHint(BaseModel):
+    field: str
+    description: str
+
+
+class GeneratedHints(BaseModel):
+    hints: list[FieldHint]
 
 
 class HintsGenerator:
@@ -51,29 +53,18 @@ class HintsGenerator:
             Generate a hints map for the new schema.
 
             Requirements:
-            - Output ONLY valid JSON
-            - The output must be a flat dictionary: field_path -> description
+            - "hints" has one entry per field: its path and a description
             - Field paths must use dot notation (e.g., "context.app_name", "auth.type")
             - Each value must be a short, clear description of what the field represents
             - Reuse naming and style patterns from existing hints where possible
             - Cover all relevant fields in the schema
 
-            Return format:
-            {{
-                "field.path": "description",
-                ...
-            }}
             """
 
         try:
-            response = self.runner.invoke_agent(self.agent, prompt)
+            result: GeneratedHints = self.runner.invoke_structured(self.agent, prompt)
         except AgentExecutionError:
-            logger.error(
-                "Failed to generate hints due to agent execution error.",
-            )
+            logger.error("Failed to generate hints due to agent execution error.")
             raise
 
-        try:
-            return json.loads(_strip_markdown_json(response))
-        except json.JSONDecodeError as e:
-            raise ValueError(f"Failed to parse hints JSON: {response}") from e
+        return {hint.field: hint.description for hint in result.hints}

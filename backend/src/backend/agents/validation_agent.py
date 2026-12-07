@@ -1,8 +1,10 @@
-import json
 import logging
 from typing import Any, Dict, List
-from backend.schemas.exceptions import AgentExecutionError
+
 from langchain_core.runnables import Runnable
+from pydantic import BaseModel
+
+from backend.schemas.exceptions import AgentExecutionError
 
 from backend.agents.runner import Runner
 from backend.schemas.constants import Schema, ContextMessage
@@ -16,6 +18,16 @@ FALSY = {"no", "nope", "nah", "false", "0", "none", "not"}
 
 MAX_CONVERSATION_TURNS = 14
 CONFIDENCE_THRESHOLD = 0.8
+
+
+class FieldUpdate(BaseModel):
+    field: str
+    value: str | bool | int | float | list[str] | None
+    confidence: float
+
+
+class ExtractedUpdates(BaseModel):
+    updates: list[FieldUpdate]
 
 
 VALIDATION_PROMPT = """You are a strict JSON extraction assistant.
@@ -77,9 +89,6 @@ RULES:
 6. If the user did NOT clearly address a field, SKIP it. Return fewer updates rather than wrong ones.
 7. If the user asks a question (e.g. "what does that mean?", "give me an example"), they are NOT answering — skip that field.
 8. confidence: 0.0 to 1.0. Only include fields where confidence >= 0.8.
-
-Return ONLY valid JSON. No explanation. No markdown fences.
-{{"updates": [...]}}
 """
 
 
@@ -223,21 +232,6 @@ class ValidationService:
             lines.append(f"- {field} ({field_type}) — {hint}")
         return "\n".join(lines)
 
-    def _strip_markdown(self, response: str) -> str:
-        response = response.strip()
-        if response.startswith("```"):
-            lines = response.split("\n", 1)
-            if len(lines) > 1:
-                response = lines[1]
-            else:
-                response = response.lstrip("`").rstrip("`")
-                if response.lower().startswith("json"):
-                    response = response[4:]
-                return response.strip()
-        if response.endswith("```"):
-            response = response[:-3]
-        return response.strip()
-
     def extract_updates(
         self,
         history: List[ContextMessage],
@@ -263,74 +257,46 @@ class ValidationService:
             conversation_sections=conversation_sections,
         )
 
-        # logger.debug(self.normalized("Full validation prompt", prompt))
-
         try:
-            response = self.runner.invoke_agent(self.agent, prompt)
+            result: ExtractedUpdates = self.runner.invoke_structured(self.agent, prompt)
         except AgentExecutionError:
-            logger.error(
-                "Failed to extract updates due to agent execution error.",
-            )
+            logger.error("Failed to extract updates due to agent execution error.")
             raise
-
-        # logger.debug(self.normalized("Raw LLM response", response))
-
-        response = self._strip_markdown(response)
 
         target_field_set = (
             {mq["field"] for mq in missing_questions} if missing_questions else set()
         )
 
-        try:
-            raw = json.loads(response)
-            updates = raw.get("updates", [])
+        normalized = {}
+        for item in result.updates:
+            field, value = item.field, item.value
 
-            # logger.debug(self.normalized("Parsed updates from LLM", updates))
+            if value is None or value == "" or value == []:
+                logger.debug(self.normalized("Skipped for empty value", field))
+                continue
 
-            normalized = {}
-            for item in updates:
-                value = item.get("value")
-                field = item.get("field", "")
-                confidence = item.get("confidence", 0)
+            if field not in target_field_set:
+                logger.debug(self.normalized("Skipped for not being in target fields", field))
+                continue
 
-                if value is None or value == "" or value == []:
-                    logger.debug(self.normalized("Skipped for empty value", field))
-                    continue
+            if item.confidence < CONFIDENCE_THRESHOLD:
+                logger.debug(
+                    self.normalized(f"Skipped for confidence {item.confidence} < {CONFIDENCE_THRESHOLD}", field)
+                )
+                continue
 
-                if field not in target_field_set:
-                    logger.debug(self.normalized("Skipped for not being in target fields", field))
-                    continue
+            if not self._path_exists(schema, field):
+                logger.debug(self.normalized("Skipped: path does not exist in schema", field))
+                continue
 
-                if confidence < CONFIDENCE_THRESHOLD:
-                    logger.debug(
-                        self.normalized("Skipped for confidence {confidence} < {CONFIDENCE_THRESHOLD}", field)
-                    )
-                    continue
+            coerced = self._coerce_value(value, schema, field)
+            if coerced is not None and coerced != "" and coerced != []:
+                normalized[field] = coerced
+            else:
+                logger.debug(self.normalized(f"Skipped for failing coercion value {value}", field))
 
-                if not self._path_exists(schema, field):
-                    logger.debug(self.normalized(
-                            f"Skipped {field}: path does not exist in schema",
-                            field
-                        )
-                    )
-                    continue
+        return normalized
 
-                coerced = self._coerce_value(value, schema, field)
-                if coerced is not None and coerced != "" and coerced != []:
-                    normalized[field] = coerced
-                else:
-                    logger.debug(self.normalized(
-                        f"Skipped for failing coercion value {value}",
-                        field
-                        )
-                    )
-
-            return normalized
-
-        except (json.JSONDecodeError, KeyError, TypeError) as e:
-            logger.error("Failed to parse updates from response", exc_info=e)
-            return {}
-    
     def normalized(self, title: str, text: str) -> str:
         markdown = "------"
 

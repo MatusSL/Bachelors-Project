@@ -107,3 +107,44 @@ def test_invoke_agent_does_not_retry_langchain_errors():
     with pytest.raises(AgentExecutionError):
         runner.invoke_agent(agent, "hello")
     assert agent.calls == 1
+
+
+class Structured:
+    def __init__(self, result):
+        self.result = result
+        self.inputs = []
+
+    def invoke(self, messages):
+        self.inputs.append(messages)
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+def test_invoke_structured_returns_parsed_output():
+    runnable = Structured({"wants_checklist": True})
+
+    assert Runner().invoke_structured(runnable, "hello") == {"wants_checklist": True}
+    assert runnable.inputs[0][0].content == "hello"
+
+
+def test_invoke_structured_rejects_missing_output():
+    with pytest.raises(AgentExecutionError):
+        Runner().invoke_structured(Structured(None), "hello")
+
+
+def test_invoke_structured_wraps_validation_errors_without_retry():
+    from pydantic import BaseModel, ValidationError
+
+    class Model(BaseModel):
+        flag: bool
+
+    try:
+        Model.model_validate({"flag": "not a bool"})
+    except ValidationError as e:
+        error = e
+
+    runnable = Structured(error)
+    with pytest.raises(AgentExecutionError):
+        Runner().invoke_structured(runnable, "hello")
+    assert len(runnable.inputs) == 1
